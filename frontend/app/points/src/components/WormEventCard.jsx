@@ -1,0 +1,137 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { useLang, useT } from '@app/lib/i18n.js';
+import { wormEventPath, wormMarketPath, wormOscarsPath } from '@app/lib/wormRoutes.js';
+import { wormSoccerFixtureNames } from '../../../../shared/worm-soccer-artwork.js';
+import { wormClient } from '../lib/useWormCatalog.js';
+import { formatWormEventDate, wormEventSchedule } from '../lib/wormEvents.js';
+import { wormOutcomeOptions, wormPrimaryTeamMarket, wormTeamMatch, wormTeamScope } from '../lib/wormOutcomePreview.js';
+import { wormSoccerMatchRows } from '../lib/wormSoccerMatch.js';
+import { wormOscarsTitle } from '../lib/wormOscars.js';
+import WormCardBook from './WormCardBook.jsx';
+import WormMarketArtwork from './WormMarketArtwork.jsx';
+import WormSoccerRows, { WormMarketTeams } from './WormSoccerRows.jsx';
+
+function useSoccerCard(eventId, cardRef, enabled) {
+  const [detail, setDetail] = useState(null);
+  useEffect(() => {
+    if (!enabled || !cardRef.current) return undefined;
+    const controller = new AbortController();
+    const load = () => {
+      wormClient.soccerCard(eventId, { signal: controller.signal }).then(card => {
+        if (!controller.signal.aborted) setDetail({ eventId, card });
+      }).catch(() => {
+        if (!controller.signal.aborted) setDetail({ eventId });
+      });
+    };
+    let observer;
+    if (typeof IntersectionObserver === 'undefined') load();
+    else {
+      observer = new IntersectionObserver(([entry]) => {
+        if (!entry?.isIntersecting) return;
+        observer.disconnect();
+        load();
+      });
+      observer.observe(cardRef.current);
+    }
+    return () => {
+      observer?.disconnect();
+      controller.abort();
+    };
+  }, [eventId, cardRef, enabled]);
+  return enabled && detail?.eventId === eventId ? detail : null;
+}
+
+export default function WormEventCard({ market, leagueName }) {
+  const location = useLocation();
+  const lang = useLang();
+  const en = lang === 'en';
+  const t = useT();
+  const cardRef = useRef(null);
+  const [bookSample] = market.contracts;
+  const sports = market.category === 'deportes' || market.category === 'esports';
+  // The unfiltered Sports and Trending feeds can omit sport and league.
+  const soccerContract = market.category === 'deportes' && market.contracts.find(contract =>
+    wormTeamScope(contract).sport === 'soccer' && wormSoccerFixtureNames(contract.eventTitle).length === 2);
+  const soccer = Boolean(soccerContract);
+  const detail = useSoccerCard(market.wormEventId, cardRef, soccer);
+  const primaryRows = wormSoccerMatchRows(detail?.card?.outcomes);
+  const eventPath = market.oscarsYear ? wormOscarsPath(market.oscarsYear) : wormEventPath(market.wormEventId);
+  const eventState = { from: location.pathname + location.search };
+  const childState = { from: eventPath, returnState: eventState };
+  const { startAt, startAtSource, endAt } = wormEventSchedule(market.contracts);
+  const nextResolution = market.contracts.map(contract => contract.resolutionAt)
+    .filter(value => Number.isFinite(Date.parse(value))).sort((a, b) => Date.parse(a) - Date.parse(b))[0];
+  const startLabel = startAtSource === 'original_schedule' ? (en ? 'Original start' : 'Inicio original')
+    : (en ? 'Scheduled start' : 'Inicio previsto');
+  const label = market.oscarsYear ? wormOscarsTitle(market.oscarsYear, lang) : market.displayTitle;
+  const title = (
+    <div className="points-card-title-row" style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
+      <WormMarketArtwork market={market} lang={lang} leagueName={leagueName} />
+      <div>
+        <p className="mock-card-title" style={{ margin: 0 }}>{label}</p>
+        {startAt && (
+          <p className="points-card-subtitle">
+            {startLabel} · <time dateTime={startAt}>{formatWormEventDate(startAt, lang)}</time> CDMX
+          </p>
+        )}
+        {(endAt || nextResolution) && (
+          <p className="points-card-subtitle">
+            {endAt ? (en ? 'Next close' : 'Próximo cierre') : (en ? 'Expected resolution' : 'Resolución prevista')}
+            {' · '}<time dateTime={endAt || nextResolution}>{formatWormEventDate(endAt || nextResolution, lang)}</time> CDMX
+          </p>
+        )}
+      </div>
+    </div>
+  );
+  const matchWinner = sports && wormPrimaryTeamMarket(market.contracts, bookSample?.eventTitle);
+  const previews = matchWinner ? [matchWinner] : market.contracts.slice(0, 2);
+  const directContract = !soccer && !market.oscarsYear && previews.length === 1 ? previews[0] : null;
+  const cardPath = directContract ? wormMarketPath(directContract.id) : eventPath;
+  const footerLabel = directContract ? (en ? 'View market' : 'Ver mercado') : (en ? 'View markets' : 'Ver mercados');
+  const winnerNamesAppearInRows = matchWinner && wormTeamMatch(matchWinner).length === 2
+    && wormOutcomeOptions(matchWinner, lang).every(row => row.named);
+
+  return (
+    <article
+      ref={cardRef}
+      className="mock-card points-market-card points-ui-card"
+      data-market-source="worm"
+      data-worm-event={market.wormEventId}
+      style={{ color: 'inherit', textDecoration: 'none' }}
+    >
+      <div className="mock-card-header">
+        <div className="points-card-badges">
+          <span className="points-card-category">{soccer ? t('points.sport.soccer') : market.categoryLabel}</span>
+        </div>
+      </div>
+      <div className="mock-card-body">
+        <Link className="worm-event-card-link" to={cardPath} state={eventState}>{title}</Link>
+        {sports && !soccer && !winnerNamesAppearInRows && (
+          <WormMarketTeams market={bookSample} lang={lang} />
+        )}
+        {primaryRows.length > 0 && (
+          <WormSoccerRows rows={primaryRows} lang={lang} league={detail.card.league || soccerContract.league}
+            eventLogo={detail.card.logo || soccerContract.eventLogo} returnState={childState} />
+        )}
+        {primaryRows.length === 0 && (!soccer || detail) && previews.map(contract => (
+          <WormCardBook key={contract.id} marketId={contract.id} cardRef={cardRef} lang={lang} market={contract}
+            live={contract.state === 'open'}
+            label={market.oscarsYear ? contract.displayTitle
+              : contract === matchWinner || label === contract.contractTitle ? undefined : contract.contractTitle}
+            returnState={directContract ? eventState : childState} linkOutcomes />
+        ))}
+      </div>
+      <div className="mock-card-footer">
+        <Link className="worm-event-card-link" to={cardPath} state={eventState} aria-label={`${footerLabel} · ${label}`}>
+          <span className="mock-card-deadline">{footerLabel} →</span>
+        </Link>
+        {directContract && market.contracts.length > 1 && (
+          <Link className="worm-event-card-link" to={eventPath} state={eventState}>
+            <span className="mock-card-deadline">{en ? 'More markets' : 'Más mercados'} →</span>
+          </Link>
+        )}
+      </div>
+    </article>
+  );
+}

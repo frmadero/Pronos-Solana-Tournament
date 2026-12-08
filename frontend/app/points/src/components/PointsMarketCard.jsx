@@ -20,12 +20,13 @@
  */
 import React, { useState } from 'react';
 import { Check } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { localizedOutcomeLabels, localizedTitle, useLang, useT } from '@app/lib/i18n.js';
 import { findTeamByName, teamProfilePath } from '@app/lib/teamProfiles.js';
 import { marketInterestPayload, teamInterestPayload, trackInterest } from '@app/lib/interest.js';
 import { soccerMatchTypeLabel } from '@app/lib/soccerMarketType.js';
 import { pointsPublicAssetSrc } from '@app/lib/publicAssets.js';
+import { wormMarketPath } from '@app/lib/wormRoutes.js';
 import { AICM_HUB_PATH, isAicmDelayMarket } from '../lib/aicmMarkets.js';
 import { marketArtworkHidden, marketImageSrc, marketPlaceholderImageSrc } from '../lib/marketImages.js';
 import { isClosingSoonNonSportsMarket, isLiveSportsMarket } from '../lib/marketStatus.js';
@@ -33,6 +34,9 @@ import PointsBuyModal from './PointsBuyModal.jsx';
 import CardLiveScore from './CardLiveScore.jsx';
 import './points-browse.css';
 import { useCardLiveScore } from '../lib/useCardLiveScore.js';
+import { wormCardDateLabel } from '../lib/wormCardDate.js';
+import WormCardBook from './WormCardBook.jsx';
+import WormMarketArtwork from './WormMarketArtwork.jsx';
 
 const STAKE_PREVIEW = 100; // MXNP reference stake for the card payout preview
 
@@ -151,19 +155,21 @@ function MarketThumbnail({ market }) {
   );
 }
 
-export default function PointsMarketCard({ market, userPosition }) {
+export default function PointsMarketCard({ market, userPosition, returnState }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const t = useT();
   const lang = useLang();
   const { ref: cardRef, score: cardScore } = useCardLiveScore(market);
   const rawOutcomes = Array.isArray(market.outcomes) ? market.outcomes : ['Sí', 'No'];
   const localizedOutcomes = localizedOutcomeLabels({ ...market, outcomes: rawOutcomes }, lang);
   const outcomes = localizedOutcomes.length === rawOutcomes.length ? localizedOutcomes : rawOutcomes;
-  const marketTitle = localizedTitle(market, lang) || market.question || '';
+  const isWorm = market.source === 'worm';
+  const marketTitle = (isWorm ? market.displayTitle : localizedTitle(market, lang)) || market.question || '';
   const pricesUnavailable = market.mode === 'onchain' && market.executionReady === false;
   const prices = Array.isArray(market.prices) && market.prices.length === rawOutcomes.length
     ? market.prices
-    : rawOutcomes.map((_, i) => (i === 0 ? 0.5 : 1 / rawOutcomes.length));
+    : rawOutcomes.map((_, i) => isWorm ? null : (i === 0 ? 0.5 : 1 / rawOutcomes.length));
   // Optional per-outcome image (team crest / player portrait) coming
   // from the generator pipeline. Sparse array: indices without a logo
   // hold null (e.g. draw on a 3-way soccer market). Non-sports markets
@@ -203,7 +209,7 @@ export default function PointsMarketCard({ market, userPosition }) {
     && market.legOutcomes.length === rawOutcomes.length
     ? market.legOutcomes
     : null;
-  const canOpenDrawer = !isResolved
+  const canOpenDrawer = !isWorm && !isResolved
     && market.executionReady !== false
     && !isSeriesPending
     && market.status === 'active'
@@ -238,11 +244,16 @@ export default function PointsMarketCard({ market, userPosition }) {
     && new Date(market.endTime) < now;
   const isAicmDelayCard = isAicmDelayMarket(market);
   const matchTypeLabel = soccerMatchTypeLabel(market);
-  const marketDetailPath = `/market?id=${encodeURIComponent(market.id)}`;
+  const marketDetailPath = isWorm ? wormMarketPath(market.id) : `/market?id=${encodeURIComponent(market.id)}`;
   const cardTargetPath = isAicmDelayCard && !isResolved
     ? AICM_HUB_PATH
     : marketDetailPath;
+  const wormState = isWorm ? { from: location.pathname + location.search, returnState } : undefined;
   const navigateToCardTarget = () => {
+    if (isWorm) {
+      navigate(cardTargetPath, { state: wormState });
+      return;
+    }
     trackInterest({
       ...marketInterestPayload('points', market, 'click'),
       objectType: 'points_market',
@@ -250,6 +261,8 @@ export default function PointsMarketCard({ market, userPosition }) {
     navigate(cardTargetPath);
   };
   const volume = displayedMarketVolume(market);
+  const wormDate = isWorm ? wormCardDateLabel(market, lang) : null;
+  const hasOutcomePrices = !isWorm;
 
   function navigateToTeam(e, team) {
     if (!team) return;
@@ -297,11 +310,12 @@ export default function PointsMarketCard({ market, userPosition }) {
   return (
     <div
       className="mock-card points-market-card points-ui-card"
+      data-market-source={isWorm ? 'worm' : undefined}
       ref={cardRef}
       onClick={navigateToCardTarget}
-      role="button"
-      tabIndex={0}
-      onKeyDown={(e) => {
+      role={isWorm ? undefined : 'button'}
+      tabIndex={isWorm ? undefined : 0}
+      onKeyDown={isWorm ? undefined : (e) => {
         if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
         e.preventDefault();
         navigateToCardTarget();
@@ -310,7 +324,7 @@ export default function PointsMarketCard({ market, userPosition }) {
       <div className="mock-card-header">
         <div className="points-card-badges">
           <span className="points-card-category">
-            {marketCategoryLabel(market.category, t)}
+            {(isWorm ? market.categoryLabel : null) || marketCategoryLabel(market.category, t)}
           </span>
           {market.isTestMarket && !isAicmDelayCard && (
             <span
@@ -365,9 +379,13 @@ export default function PointsMarketCard({ market, userPosition }) {
           gap: cardScore ? 8 : 12,
           marginBottom: 8,
         }}>
-          <MarketThumbnail market={market} />
+          {isWorm ? <WormMarketArtwork market={market} lang={lang} /> : <MarketThumbnail market={market} />}
           <div style={{ minWidth: 0, flex: 1 }}>
-            <p className="mock-card-title" style={{ margin: 0 }}>{marketTitle}</p>
+            {isWorm ? (
+              <Link className="worm-event-card-link" to={marketDetailPath} state={wormState} onClick={event => event.stopPropagation()}>
+                <p className="mock-card-title" style={{ margin: 0 }}>{marketTitle}</p>
+              </Link>
+            ) : <p className="mock-card-title" style={{ margin: 0 }}>{marketTitle}</p>}
             {market.seriesMeta?.subtitle && (
               <div className="points-card-subtitle">
                 {market.seriesMeta.subtitle}
@@ -377,15 +395,16 @@ export default function PointsMarketCard({ market, userPosition }) {
           {cardScore && <CardLiveScore score={cardScore} />}
         </div>
 
-        <div className="points-card-outcomes">
+        {hasOutcomePrices && <div className="points-card-outcomes">
           {visibleOutcomeRows.map((row) => {
             const { index: i, label, rawLabel, price: livePrice, logo, countryLabel } = row;
             const pct = Math.round(displayPrice(row) * 100);
             const tone = isResolved
               ? (pct === 100 ? 'win' : '')
               : isYesNo ? (i === yesIndex ? 'yes' : 'no') : '';
-            const gain = previewGain(livePrice);
-            const teamProfile = findTeamByName(market.sport, rawLabel);
+            const hasPrice = !pricesUnavailable && (!isWorm || livePrice != null);
+            const gain = isWorm ? null : previewGain(livePrice);
+            const teamProfile = isWorm ? null : findTeamByName(market.sport, rawLabel);
             const rowOnClick = (e) => {
               // Stop the click from reaching the card's outer
               // navigate handler so we can open the drawer in place.
@@ -431,8 +450,8 @@ export default function PointsMarketCard({ market, userPosition }) {
                 <span className={`points-card-odds points-ui-number${tone ? ` is-${tone}` : ''}`}>
                   {isResolved
                     ? pct === 100 && <Check size={16} aria-label={t('detail.winner')} />
-                    : <span className="points-card-gain">{pricesUnavailable ? '—' : '+' + gain}</span>}
-                  <span>{pricesUnavailable ? '—' : pct + '%'}</span>
+                    : !isWorm && <span className="points-card-gain">{pricesUnavailable ? '—' : '+' + gain}</span>}
+                  <span>{hasPrice ? pct + '%' : '—'}</span>
                 </span>
               </div>
             );
@@ -446,7 +465,7 @@ export default function PointsMarketCard({ market, userPosition }) {
               {t('points.card.moreOptions', { n: moreOutcomes })}
             </Link>
           )}
-        </div>
+        </div>}
       </div>
 
       {/* Final score strip — only for resolved markets that have the
@@ -473,13 +492,25 @@ export default function PointsMarketCard({ market, userPosition }) {
         </div>
       )}
 
+      {isWorm && (
+        <WormCardBook marketId={market.id} cardRef={cardRef} lang={lang} market={market} live={market.status === 'active'}
+          returnState={wormState} linkOutcomes />
+      )}
       <div className="mock-card-footer">
-        <span className="mock-card-vol">
-          {t('points.card.volumeShort')} <span className="points-ui-number">{formatVolume(volume)}</span> MXNP
-        </span>
-        <span className="mock-card-deadline">
-          {formatDeadline(market.endTime)}
-        </span>
+        {isWorm ? (
+          <Link className="worm-event-card-link" to={marketDetailPath}
+            aria-label={`${lang === 'en' ? 'View market' : 'Ver mercado'} · ${marketTitle}`}
+            state={wormState} onClick={event => event.stopPropagation()}>
+            <span className="mock-card-deadline">{wormDate ?? (lang === 'en' ? 'View market' : 'Ver mercado')} →</span>
+          </Link>
+        ) : (
+          <>
+            <span className="mock-card-vol">
+              {t('points.card.volumeShort')} <span className="points-ui-number">{formatVolume(volume)}</span> MXNP
+            </span>
+            <span className="mock-card-deadline">{formatDeadline(market.endTime)}</span>
+          </>
+        )}
       </div>
 
       {/* Buy drawer — rendered via createPortal to document.body by

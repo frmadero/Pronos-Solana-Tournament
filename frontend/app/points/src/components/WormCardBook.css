@@ -1,0 +1,64 @@
+.worm-outcome-preview + .worm-outcome-preview {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.worm-book-preview-list {
+  display: grid;
+  gap: 4px;
+  padding: 0;
+  margin: 4px 0;
+  list-style: none;
+}
+
+.worm-book-preview-list--binary {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--points-space-2);
+}
+
+.worm-book-preview-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+}
+
+.worm-book-preview-list--binary .worm-book-preview-item {
+  display: grid;
+}
+
+.worm-book-preview-binary,
+.worm-book-preview-row {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  text-decoration: none;
+}
+
+.worm-book-preview-row {
+  color: inherit;
+}
+
+.worm-book-preview-binary:focus-visible,
+.worm-book-preview-row:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: -2px;
+}
+
+.worm-book-preview-row .points-card-outcome-label {
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.worm-card-quote {
+  display: grid;
+  justify-items: end;
+}
+
+.worm-card-quote small {
+  color: var(--text-secondary);
+  font: 500 10px/1.1 var(--font-body);
+}

@@ -1,5 +1,7 @@
 import React, { Suspense, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
+import { useLang } from '../lib/i18n.js';
+import { wormMarketPath, wormWeatherCityPath } from '../lib/wormRoutes.js';
 import {
   extractMarketLocations,
   filterGeoMarkets,
@@ -92,12 +94,19 @@ function projectLocation(location, region, options = {}) {
 }
 
 function marketTitle(market) {
-  return market?.question || market?.title || market?.name || 'Mercado';
+  return market?.displayTitle || market?.question || market?.title || market?.name || 'Mercado';
 }
 
 function marketUrl(market) {
   const id = market?.id ?? market?.marketId;
+  if (market?.weatherCity) return wormWeatherCityPath(market.weatherCity);
+  if (market?.source === 'worm' && id) return `${wormMarketPath(id)}?view=map`;
   return id ? `/market?id=${encodeURIComponent(id)}` : '/c/deportes';
+}
+
+function marketMeta(market) {
+  if (market.source === 'worm') return market.categoryLabel || 'Mercado externo';
+  return `${market.surface === 'mvp' ? 'MVP' : 'Points'} · ${market.category || market.sport || 'mercado'}`;
 }
 
 function newsTitle(item) {
@@ -110,7 +119,7 @@ function buildGeoSignal(kind, source = {}) {
       kind: 'market',
       id: source.id ?? source.marketId ?? marketTitle(source),
       title: marketTitle(source),
-      meta: `${source.surface === 'mvp' ? 'MVP' : 'Points'} · ${source.category || source.sport || 'mercado'}`,
+      meta: marketMeta(source),
       href: marketUrl(source),
       rank: 0,
     };
@@ -222,6 +231,8 @@ export default function NewsMapView({
   onRegionChange,
   showNewsPanel = true,
 }) {
+  const en = useLang() === 'en';
+  const location = useLocation();
   const regions = getNewsGeoRegions();
   const selectedRegion = regions.find(r => r.key === activeRegion) || regions[0];
   const counts = summarizeGeoLocations(items, markets);
@@ -254,11 +265,12 @@ export default function NewsMapView({
 
     for (const market of scopedMarkets || []) {
       for (const location of extractMarketLocations(market)) {
-        addLocation(normalizeGeoLocationToCountry(location), 'market', market);
+        addLocation(market.source === 'worm' ? location : normalizeGeoLocationToCountry(location), 'market', market);
       }
     }
     return Array.from(byId.values()).sort((a, b) => b.count - a.count);
   }, [regionItems, scopedMarkets, activeRegion]);
+  const cityLocations = locations.filter(location => location.granularity === 'city');
   const subdivisionLocations = useMemo(
     () => buildSubdivisionLocations({ items: regionItems, markets: scopedMarkets, activeRegion }),
     [regionItems, scopedMarkets, activeRegion],
@@ -276,6 +288,7 @@ export default function NewsMapView({
   );
   const locationMatchesSelection = (location) => {
     if (!selectedLocationId) return true;
+    if (selectedLocation?.granularity === 'city') return location.id === selectedLocationId;
     if (selectedSubdivisionId && location.subdivisionId === selectedSubdivisionId) return true;
     if (selectedSubdivisionId) {
       const subdivisionLocation = normalizeGeoLocationToSubdivision(location);
@@ -287,13 +300,13 @@ export default function NewsMapView({
   const visibleItems = useMemo(() => {
     if (!selectedLocationId) return regionItems;
     return regionItems.filter(item => (item.geoLocations || []).some(locationMatchesSelection));
-  }, [regionItems, selectedLocationId, selectedCountry, selectedSubdivisionId]);
+  }, [regionItems, selectedLocationId, selectedCountry, selectedSubdivisionId, selectedLocation?.granularity]);
   const visibleMarkets = useMemo(() => {
     const visible = selectedLocationId
       ? scopedMarkets.filter(market => extractMarketLocations(market).some(locationMatchesSelection))
       : scopedMarkets;
     return visible;
-  }, [scopedMarkets, selectedLocationId, selectedCountry, selectedSubdivisionId, showNewsPanel]);
+  }, [scopedMarkets, selectedLocationId, selectedCountry, selectedSubdivisionId, selectedLocation?.granularity, showNewsPanel]);
   const returnFocusRegion = useMemo(
     () => buildReturnFocusRegion(selectedRegion, returnFocusCountry),
     [returnFocusCountry, selectedRegion],
@@ -342,6 +355,22 @@ export default function NewsMapView({
           );
         })}
       </div>
+
+      {cityLocations.length > 0 && (
+        <div role="group" aria-label={en ? 'Market cities' : 'Ciudades con mercados'}
+          style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          {cityLocations.map(location => {
+            const active = selectedLocationId === location.id;
+            return (
+              <button key={location.id} type="button" aria-pressed={active}
+                className={`filter-btn${active ? ' active' : ''}`}
+                onClick={() => handleSelectLocation(active ? null : location.id, location)} style={{ fontSize: 11 }}>
+                {location.name}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       <div style={{
         minHeight: 520,
@@ -403,6 +432,7 @@ export default function NewsMapView({
                 <Link
                   key={`${market.surface || 'market'}-${market.id || market.marketId}`}
                   to={marketUrl(market)}
+                  state={market.source === 'worm' ? { from: location.pathname + location.search } : undefined}
                   style={{
                     display: 'block',
                     border: '1px solid var(--border)',
@@ -424,7 +454,7 @@ export default function NewsMapView({
                     letterSpacing: '0.08em',
                     textTransform: 'uppercase',
                   }}>
-                    {(market.surface === 'mvp' ? 'MVP' : 'Points')} · {market.category || market.sport || 'mercado'}
+                    {marketMeta(market)}
                   </div>
                 </Link>
               ))}

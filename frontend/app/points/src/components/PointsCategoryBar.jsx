@@ -21,6 +21,8 @@ import { Pill } from '../ui/index.jsx';
 import { stocksEnabled } from '../lib/stockApi.js';
 import { usePointsExecution } from '../lib/PointsExecution.jsx';
 
+const WORM_DISCOVERY = import.meta.env.VITE_WORM_PREVIEW_ENABLED === 'true';
+
 // Order here = visual order in the bar. Each entry maps a URL slug
 // (used in /c/<slug>) to the i18n key that produces the label.
 export const CATEGORY_TABS = [
@@ -30,11 +32,16 @@ export const CATEGORY_TABS = [
   { slug: 'nuevos-mercados', tKey: 'points.cat.worldCup', highlight: true },
   { slug: 'mexico',      tKey: 'points.cat.mexico'      },
   { slug: 'deportes',    tKey: 'points.cat.deportes'    },
+  ...(WORM_DISCOVERY ? [{ slug: 'esports', tKey: 'points.cat.esports' }] : []),
   { slug: 'musica',      tKey: 'points.cat.musica'      },
   { slug: 'politica',    tKey: 'points.cat.politica'    },
-  { slug: 'ai',          tKey: 'points.cat.ai'           },
+  ...(!WORM_DISCOVERY ? [{ slug: 'ai', tKey: 'points.cat.ai' }] : []),
   { slug: 'crypto',      tKey: 'points.cat.crypto'      },
   { slug: 'finanzas',    tKey: 'points.cat.finanzas'    },
+  ...(WORM_DISCOVERY ? [
+    { slug: 'weather', tKey: 'points.topic.weather' },
+    { slug: 'neta', tKey: 'points.cat.neta' },
+  ] : []),
   { slug: 'infraestructura', tKey: 'points.cat.infraestructura' },
   { slug: 'porresolver', tKey: 'points.cat.porresolver' },
   { slug: 'resueltos',   tKey: 'points.cat.resueltos'   },
@@ -101,7 +108,7 @@ export default function PointsCategoryBar() {
               as="button"
               type="button"
               key={cat.slug}
-              className="points-category-pill"
+              className={cat.slug === 'neta' ? 'points-category-pill points-category-pill--neta' : 'points-category-pill'}
               aria-current={active === cat.slug ? 'page' : undefined}
               onClick={() => handleClick(cat.slug)}
             >
