@@ -1,4 +1,5 @@
 import { extractNewsLocations, normalizeGeoLocationToCountry } from '../../../src/lib/newsGeo.js';
+import { wormRegionalSubject } from '../../../../shared/worm-geography.js';
 import { isWormOscarsMarket } from './wormOscars.js';
 
 // Reuse Pronos category slugs and translation keys. Technology/science are not
@@ -320,13 +321,15 @@ export function toWormPronosCard(market = {}, { lang = 'es' } = {}) {
   const geography = resolveWormMarketLocation(market);
   const location = geography.location;
   const lastTradePrice = providerPrice(market.lastTradePrice ?? market.last_trade_price);
-  // Worm's generic last trade does not identify a side. Only retain an
-  // explicitly side-specific probability supplied by the provider adapter.
+  // Keep the last YES trade separate from provider-supplied probabilities.
+  // Card display can label it as a reference without changing executable odds.
   const probabilityYes = probability(market.probabilityYes);
   const probabilityNo = probability(market.probabilityNo);
   const classification = classifyWormMarket(market, { lang });
   const endAt = text(market.endAt, 64) || null;
-  const geoTags = ['mexico', 'latam'].includes(location?.region) ? [location.region] : [];
+  // Political or economic jurisdiction does not establish a map location.
+  const region = location?.region ?? (geography.reason === 'location_not_provided' ? wormRegionalSubject(market) : null);
+  const geoTags = ['mexico', 'latam'].includes(region) ? [region] : [];
   const outcomes = localized.outcomes.map(outcome => outcome.text || (outcome.is_yes ? 'Yes' : 'No'));
   const prices = probabilityYes == null && probabilityNo == null
     ? null

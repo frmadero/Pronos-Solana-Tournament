@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createWormPreviewHandler } from './worm-preview.js';
+import { WORM_SOLANA_DEMO } from '../shared/worm-solana-demo.js';
 
 const NOW = Date.UTC(2026, 10, 25);
 const PATH = '/api/worm-preview';
@@ -45,6 +46,52 @@ test('featured view hydrates exact event and market pins and filters closed cont
   assert.deepEqual(response.body.data.pins, pins);
   assert.deepEqual(response.body.data.markets.map(row => row.id), [eventMarket, standalone]);
   assert.equal((await request(handler, 'view=featured&eventId=' + ID)).code, 400);
+});
+
+test('the tournament preview labels the exact SOL child and retains every event option', async () => {
+  const { eventId, marketId } = WORM_SOLANA_DEMO;
+  const children = [{ id: ID, eventId, state: 'resolved' }, { id: marketId, eventId, state: 'open' }];
+  const tournamentEnv = { ...ENABLED, VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_REF: 'worm-tournament',
+    WORM_REDIS_NAMESPACE: 'pronos-worm-tournament', WORM_TOURNAMENT_FEATURED_EVENT_ID: eventId };
+  const makeHandler = env => createWormPreviewHandler({ env, now: () => NOW,
+    event: async () => ({ eventId, markets: children }),
+    market: async ({ marketId: id }) => children.find(row => row.id === id),
+  });
+  const handler = makeHandler(tournamentEnv);
+  const event = (await request(handler, 'view=event&eventId=' + eventId)).body.data;
+  assert.deepEqual(event.markets, children);
+  assert.deepEqual(event.solanaDemo, { marketId });
+  assert.deepEqual((await request(handler, 'view=market&marketId=' + marketId)).body.data.solanaDemo, { marketId });
+  assert.equal((await request(handler, 'view=market&marketId=' + ID)).body.data.solanaDemo, undefined);
+  for (const override of [{ VERCEL_GIT_COMMIT_REF: 'worm' }, { VERCEL_ENV: 'production' }]) {
+    const other = makeHandler({ ...tournamentEnv, ...override });
+    assert.equal((await request(other, 'view=event&eventId=' + eventId)).body.data.solanaDemo, undefined);
+    assert.equal((await request(other, 'view=market&marketId=' + marketId)).body.data.solanaDemo, undefined);
+  }
+});
+
+test('ranked event cards select the closest open children from the complete verified parent', async () => {
+  const values = ['0.11', null, '0.55', '0.49', '0.51', '0.50', '0.50', '0.25', '0.88', '0.95', '0.14'];
+  const children = values.map((lastTradePrice, index) => ({
+    id: '123456789AB'[index] + ID.slice(1), lastTradePrice, state: index === 5 ? 'resolved' : 'open',
+    ...(index === 6 ? { resolutionAt: new Date(NOW).toISOString() } : {}),
+  }));
+  let endsAt;
+  const handler = createWormPreviewHandler({
+    env: ENABLED, now: () => NOW,
+    event: async ({ eventId }) => {
+      assert.equal(eventId, ID);
+      return { eventId, endAt: endsAt, markets: children };
+    },
+  });
+  const result = await request(handler, 'view=ranked_event&eventId=' + ID);
+  assert.equal(result.code, 200);
+  assert.equal(result.body.data.eventId, ID);
+  assert.deepEqual(result.body.data.markets.map(row => row.id), [3, 4, 2, 7, 10, 8, 0, 9].map(index => children[index].id));
+  const detail = await request(handler, 'view=event&eventId=' + ID);
+  assert.deepEqual(detail.body.data.markets, children);
+  endsAt = new Date(NOW).toISOString();
+  assert.deepEqual((await request(handler, 'view=ranked_event&eventId=' + ID)).body.data.markets, []);
 });
 
 test('Worm has an independent read-only gate and validates before reading providers', async () => {
@@ -543,4 +590,19 @@ test('soccer card data is optional read-only metadata scoped to a single verifie
   assert.equal(result.body.data.eventId, ID);
   assert.equal(result.headers['Vercel-CDN-Cache-Control'], 'public, s-maxage=30, stale-while-revalidate=30');
   assert.deepEqual(calls, [ID]);
+});
+
+test('Worm preview forwards selected geography and rejects arbitrary or ambiguous scopes', async () => {
+  const calls = [];
+  const handler = createWormPreviewHandler({ env: ENABLED, markets: async input => {
+    calls.push(input);
+    return { markets: [], nextCursor: null };
+  } });
+  assert.equal((await request(handler, 'view=markets&category=politics&geo=latam&cursor=region-page')).code, 200);
+  assert.equal(calls[0].geo, 'latam');
+  assert.equal(calls[0].category, 'politics');
+  assert.equal(calls[0].cursor, 'region-page');
+  assert.equal((await request(handler, 'view=markets&geo=../../latam')).code, 400);
+  assert.equal((await request(handler, 'view=markets&category=politics&geo=mexico&tag=mexico-election')).code, 400);
+  assert.equal(calls.length, 1);
 });

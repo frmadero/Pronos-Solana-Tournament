@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { WORM_CATEGORIES, classifyWormMarket, interleaveWormMarkets, resolveWormMarketLocation, toWormPronosCard } from './wormDiscovery.js';
 import { extractMarketLocations } from '../../../src/lib/newsGeo.js';
-import { marketInCategory, marketInGeo, marketInTopic } from './pointsCategoryFilters.js';
+import { marketInCategory, marketInGeo, marketInTopic, marketInWormTopic } from './pointsCategoryFilters.js';
 
 // Minimal source-faithful rows from the archived public weather catalog fetched
 // 2026-12-01 at /markets/?state=open&category=weather&limit=100. Coordinates for
@@ -328,4 +328,76 @@ test('native browse keeps each source ordered while including external rows befo
   assert.deepEqual(interleaveWormMarkets([1, 2, 3, 4, 5], ['a', 'b', 'c', 'd']), [1, 2, 'a', 3, 4, 'b', 5, 'c', 'd']);
   assert.deepEqual(interleaveWormMarkets([], ['a', 'b']), ['a', 'b']);
   assert.deepEqual(interleaveWormMarkets([1, 2, 3], []), [1, 2, 3]);
+});
+
+test('regional Worm cards keep the original political or economic subject and the primary category', () => {
+  const examples = [
+    ['politics', 'Campeche Governor Election Winner', 'mexico', 'politica'],
+    ['politics', 'Baja California Sur Congress Election Winner', 'mexico', 'politica'],
+    ['politics', 'Claudia Sheinbaum out as President of Mexico by December 31?', 'mexico', 'politica'],
+    ['politics', 'US strike on Mexico by December 31?', 'mexico', 'politica'],
+    ['politics', 'Venezuela leader end of 2026?', 'latam', 'politica'],
+    ['politics', "Who will be the next President of Brazil's Chamber of Deputies?", 'latam', 'politica'],
+    ['finance', 'Central Bank of Colombia decision in December', 'latam', 'finanzas'],
+    ['finance', 'Mexico Nominal GDP in 2026', 'mexico', 'finanzas'],
+  ];
+  for (const [category, eventTitle, region, primary] of examples) {
+    const card = toWormPronosCard({ id: 'some-id', title: 'Market outcome', eventTitle, category,
+      translations: { es: { eventTitle: 'Título traducido sin el lugar original' } } });
+    assert.equal(card.eventLabel, 'Título traducido sin el lugar original');
+    assert.equal(card.category, primary);
+    assert.ok(marketInCategory(card, 'mexico'));
+    assert.ok(marketInGeo(card, region));
+    assert.equal(marketInGeo(card, region === 'mexico' ? 'latam' : 'mexico'), false);
+    assert.deepEqual(card.geoLocations, []);
+  }
+});
+
+test('regional membership rejects incidental country names, false artwork, and conflicting geography', () => {
+  const examples = [
+    { category: 'politics', eventTitle: 'New Mexico Governor Election Winner' },
+    { category: 'politics', eventTitle: 'Will the New York Governor meet the President of Mexico?' },
+    { category: 'politics', eventTitle: 'What race or ethnicity will the 2028 presidential winner identify as?', title: 'Latin American' },
+    { category: 'politics', eventTitle: 'Campeche Governor Election Winner', geography: { countryCode: 'US' } },
+    { category: 'sports', eventTitle: 'Cruz Azul vs. Toluca', eventLogo: 'https://cdn.worm.wtf.example.org/events/logos/sports/ligamx.png' },
+    { category: 'sports', eventTitle: 'Liga MX TV ratings?', sport: 'soccer', league: 'mex.1' },
+    { category: 'sports', eventTitle: 'Cruz Azul vs. Toluca', sport: 'soccer', league: 'mex.1', eventLogo: 'https://cdn.worm.wtf/events/logos/sports/epl.png' },
+  ];
+  for (const example of examples) {
+    const card = toWormPronosCard({ id: 'some-id', title: 'Market outcome', ...example });
+    assert.deepEqual(card.geoTags, [], example.eventTitle);
+  }
+  for (const scope of [{ sport: 'soccer', league: 'mex.1' }, { eventLogo: 'https://cdn.worm.wtf/events/logos/sports/ligamx.png' }]) {
+    const card = toWormPronosCard({ id: 'some-id', title: 'Cruz Azul', category: 'sports', eventTitle: 'Cruz Azul vs. Toluca', ...scope });
+    assert.ok(marketInCategory(card, 'mexico'));
+    assert.ok(marketInTopic(card, 'deportes'));
+    assert.deepEqual(card.geoTags, ['mexico']);
+  }
+});
+
+
+test('Latam soccer uses the scoped fixture region when Worm omits individual league metadata', () => {
+  const market = { id: 'soccer', title: 'River Plate', eventTitle: 'River Plate vs. Independiente',
+    category: 'sports', sport: 'soccer', catalogGeo: 'latam' };
+  const card = toWormPronosCard(market);
+  assert.ok(marketInCategory(card, 'mexico') && marketInTopic(card, 'deportes'));
+  assert.deepEqual(card.geoTags, ['latam']);
+  assert.deepEqual(toWormPronosCard({ ...market, eventTitle: 'Soccer TV ratings' }).geoTags, []);
+  assert.deepEqual(toWormPronosCard({ ...market, league: 'eng.1' }).geoTags, []);
+});
+
+test('Mexico election topics keep both regional election titles and exclude unrelated political issues', () => {
+  const examples = [
+    ['Campeche Governor Election Winner', true],
+    ['Campeche Congress Election Winner', true],
+    ['Campeche Governor winner?', true],
+    ['New Mexico Governor Election Winner', false],
+    ['Venezuela presidential election in 2026?', false],
+    ['US strike on Mexico by December 31?', false],
+    ['Claudia Sheinbaum out as President of Mexico by December 31?', false],
+  ];
+  for (const [eventTitle, expected] of examples) {
+    const card = toWormPronosCard({ id: 'some-id', category: 'politics', title: 'Market outcome', eventTitle });
+    assert.equal(marketInWormTopic(card, { tag: 'mexico-election' }), expected, eventTitle);
+  }
 });

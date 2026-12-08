@@ -1,10 +1,15 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
 import { useLang } from '@app/lib/i18n.js';
-import { validWormEventId } from '@app/lib/wormRoutes.js';
+import { validWormEventId, wormMarketPath } from '@app/lib/wormRoutes.js';
 import WormEventContract from '../components/WormEventContract.jsx';
+import WormEventSort, { useWormEventSort } from '../components/WormEventSort.jsx';
+import { WormEventVolume } from '../components/WormMarketVolume.jsx';
 import WormSoccerRows, { WormMarketTeams } from '../components/WormSoccerRows.jsx';
 import { wormClient } from '../lib/useWormCatalog.js';
+import { useWormChildMarketQuotes } from '../lib/useWormChildMarketQuotes.js';
+import { useWormEventVolumes } from '../lib/useWormEventVolumes.js';
+import { orderWormChildMarkets } from '../lib/wormChildMarketOrdering.js';
 import { classifyWormMarket } from '../lib/wormDiscovery.js';
 import { formatWormEventDate, wormEventSchedule } from '../lib/wormEvents.js';
 import { wormSoccerMatchRows } from '../lib/wormSoccerMatch.js';
@@ -12,14 +17,17 @@ import { wormPrimaryTeamMarket, wormTeamScope } from '../lib/wormOutcomePreview.
 import './PointsExternalMarkets.css';
 import './PointsWormEvent.css';
 
+const EMPTY_MARKETS = [];
+
 function WormEventDetail({ eventId }) {
   const lang = useLang();
   const en = lang === 'en';
   const location = useLocation();
+  const [order, setOrder] = useWormEventSort();
   const titleRef = useRef(null);
   const [detail, setDetail] = useState(null);
   const [retry, setRetry] = useState(0);
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(order !== 'in-order');
   useEffect(() => {
     const controller = new AbortController();
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -50,17 +58,28 @@ function WormEventDetail({ eventId }) {
   const title = lang === 'es'
     ? event?.localizedTitle || event?.markets.find(market => market.translations?.es?.eventTitle)?.translations.es.eventTitle || event?.title
     : event?.title;
-  const markets = event?.markets ?? [];
+  const markets = event?.markets ?? EMPTY_MARKETS;
+  const demo = markets.find(market => market.id === event?.solanaDemo?.marketId);
   const sport = wormTeamScope(event ?? undefined).sport;
-  const primaryRows = sports && (!sport || sport === 'soccer') ? wormSoccerMatchRows(event?.matchOutcomes) : [];
-  const primaryMarket = sports && primaryRows.length === 0 ? wormPrimaryTeamMarket(markets, event?.title) : null;
-  const primaryIds = new Set(primaryRows.map(row => row.marketId));
-  const otherMarkets = markets.filter(market => !primaryIds.has(market.id) && market !== primaryMarket);
+  const primaryRows = useMemo(() => sports && (!sport || sport === 'soccer')
+    ? wormSoccerMatchRows(event?.matchOutcomes) : [], [event?.matchOutcomes, sport, sports]);
+  const sortable = useMemo(() => {
+    if (primaryRows.length === 0) return markets;
+    const primaryIds = new Set(primaryRows.map(row => row.marketId));
+    return markets.filter(market => !primaryIds.has(market.id));
+  }, [markets, primaryRows]);
+  const matchWinner = sports && primaryRows.length === 0 ? wormPrimaryTeamMarket(markets, event?.title) : null;
+  const primaryMarket = order === 'in-order' && matchWinner === markets[0] ? matchWinner : null;
+  const { quotes, now } = useWormChildMarketQuotes(sortable, order === 'contested' && sortable.length > 1);
+  const volumeDetail = useWormEventVolumes(eventId, markets.length > 0);
+  const otherMarkets = orderWormChildMarkets(sortable, order, { quotes, volumes: volumeDetail?.volumes, now })
+    .filter(market => market !== primaryMarket);
   const canExpand = (primaryRows.length > 0 || primaryMarket) && otherMarkets.length > 0;
 
   const renderContract = market => (
     <WormEventContract key={market.id} market={{ ...market, sport: market.sport ?? event.sport, league: market.league ?? event.league,
-      eventLogo: market.eventLogo ?? event.logo }} lang={lang} returnState={returnState} />
+      eventLogo: market.eventLogo ?? event.logo }} lang={lang} returnState={returnState}
+      volume={volumeDetail?.rows?.get(market.id) ?? null} />
   );
 
   return (
@@ -79,8 +98,18 @@ function WormEventDetail({ eventId }) {
             {kickoff && <> · {kickoffLabel} · <time dateTime={kickoff}>{formatWormEventDate(kickoff, lang)}</time> CDMX</>}
           </p>
         )}
+        <WormEventVolume markets={markets} volumes={volumeDetail?.rows} lang={lang} />
         {sports && primaryRows.length === 0 && <WormMarketTeams market={event} lang={lang} />}
       </header>
+      {demo && (
+        <section className="external-panel worm-solana-demo" aria-labelledby="worm-event-demo">
+          <h2 id="worm-event-demo">Solana Devnet demo</h2>
+          <p>{en ? 'The demo uses the $50 contract with test MXNP.' : 'La demo usa el contrato de US$50 con MXNP de prueba.'}</p>
+          <Link className="external-market-back" data-worm-solana-demo={demo.id} to={wormMarketPath(demo.id)} state={returnState}>
+            {en ? 'View the $50 demo market' : 'Ver el mercado de US$50 de la demo'} →
+          </Link>
+        </section>
+      )}
       {!active && <p className="external-empty" role="status">{en ? 'Loading markets…' : 'Cargando mercados…'}</p>}
       {active?.error && (
         <>
@@ -96,10 +125,18 @@ function WormEventDetail({ eventId }) {
       {event?.markets.length > 0 && (
         <>
           {primaryRows.length > 0 && <WormSoccerRows rows={primaryRows} lang={lang} league={event.league}
-            eventLogo={event.logo} returnState={returnState} />}
+            eventLogo={event.logo} returnState={returnState} volumes={volumeDetail?.rows ?? null} />}
           {primaryMarket && <ul className="worm-event-contracts" aria-label={en ? 'Match winner' : 'Ganador del partido'}>
             {renderContract(primaryMarket)}
           </ul>}
+          {sortable.length > 1 && <WormEventSort lang={lang} order={order} controls="worm-event-contracts"
+            setOrder={next => { if (next !== order) setExpanded(true); setOrder(next); }} />}
+          {order === 'volume' && sortable.length > 1 && !volumeDetail && (
+            <p className="worm-event-contract-meta" role="status">{en ? 'Loading volume…' : 'Cargando volumen…'}</p>
+          )}
+          {volumeDetail?.error && (
+            <p className="worm-event-contract-meta" role="status">{en ? 'Volume is unavailable.' : 'Volumen no disponible.'}</p>
+          )}
           {canExpand && <button type="button" className="filter-btn worm-event-more" aria-expanded={expanded}
             aria-controls="worm-event-contracts" onClick={() => setExpanded(value => !value)}>
             {expanded ? (en ? 'Show fewer markets' : 'Ver menos mercados')
