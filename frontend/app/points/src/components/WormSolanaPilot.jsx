@@ -161,14 +161,15 @@ function Review({ review, config, position, now, en, busy, onSign, onCancel }) {
   );
 }
 
-function Participant({ config: publicConfig, en, identity, authLoading, onOpenLogin }) {
+function Participant({ config: publicConfig, en, identity, authLoading, onOpenLogin, side, onSideChange }) {
+  // Every request names the Worm child this panel trades.
+  const call = (input, options) => request({ ...input, marketId: publicConfig.marketId }, options);
   const [connection, setConnection] = useState(null);
   const [embeddedAddress, setEmbeddedAddress] = useState(null);
   const [needsActivation, setNeedsActivation] = useState(false);
   const [position, setPosition] = useState(null);
   const [operation, setOperation] = useState(null);
   const [review, setReview] = useState(null);
-  const [side, setSide] = useState('yes');
   const [shares, setShares] = useState(publicConfig.ticketShares[0]);
   const [now, setNow] = useState(clockSeconds);
   const [busy, setBusy] = useState(false);
@@ -217,7 +218,7 @@ function Participant({ config: publicConfig, en, identity, authLoading, onOpenLo
   }, [provider, address, en]);
 
   async function loadPosition(target = config) {
-    const data = await request({ view: 'position', wallet: target.wallet });
+    const data = await call({ view: 'position', wallet: target.wallet });
     return verifyPilotPosition(data, target, target.wallet);
   }
 
@@ -232,7 +233,7 @@ function Participant({ config: publicConfig, en, identity, authLoading, onOpenLo
   }
 
   async function refreshStatus(expected, version, nextPosition, target = config) {
-    const { operation: result } = await request({ view: 'status', operationId: expected.id, wallet: target.wallet });
+    const { operation: result } = await call({ view: 'status', operationId: expected.id, wallet: target.wallet });
     const status = verifyPilotOperation(result, expected);
     if (active.current !== version) return;
     const stored = readAttempt(target);
@@ -297,13 +298,13 @@ function Participant({ config: publicConfig, en, identity, authLoading, onOpenLo
   async function openWallet(wallet, selected, version, embedded = false) {
     if (version !== active.current) return;
     if (!selected || walletAddress(wallet.publicKey) !== selected) throw Object.assign(new Error('wrong_wallet'), { code: 'wrong_wallet' });
-    const data = await request({ view: 'config', wallet: selected }).catch(issue => {
+    const data = await call({ view: 'config', wallet: selected }).catch(issue => {
       if (embedded && issue.code === 'demo_wallet_not_allowed') {
         throw Object.assign(new Error('embedded_wallet_not_enrolled'), { code: 'embedded_wallet_not_enrolled' });
       }
       throw issue;
     });
-    const approved = verifyPilotConfig(data);
+    const approved = await verifyPilotConfig(data, publicConfig.marketId);
     const pinned = ['programId', 'market', 'mint', 'recordDigest', 'quoteAuthority', 'cycleId', 'cutoff'];
     if (approved.wallet !== selected || pinned.some(field => approved[field] !== publicConfig[field])) {
       throw Object.assign(new Error('unverified_transaction'), { code: 'unverified_transaction' });
@@ -352,7 +353,7 @@ function Participant({ config: publicConfig, en, identity, authLoading, onOpenLo
       setPosition(fresh);
       if (kind === 'claim' && (fresh.marketStatus !== 'finalized' || !fresh.canClaim || fresh.claimed)) return;
       if (kind === 'buy' && (fresh.marketStatus !== 'open' || fresh.buysPaused || fresh.tokenBalance === 0n)) return;
-      const result = await request({ action, wallet: address, ...selection }, { post: true });
+      const result = await call({ action, wallet: address, ...selection }, { post: true });
       if (version !== active.current) return;
       const { operation: proposed, quote } = result;
       verifyPilotOperation(proposed);
@@ -395,7 +396,7 @@ function Participant({ config: publicConfig, en, identity, authLoading, onOpenLo
       storeAttempt(config, { operation: pending, quoteSelection: { quote, selection }, signedTransaction });
       setReview({ ...review, signedTransaction });
       started = true;
-      const { operation: result } = await request({ action: 'submit', wallet: address,
+      const { operation: result } = await call({ action: 'submit', wallet: address,
         operationId: pending.id, signedTransaction }, { post: true });
       const status = verifyPilotOperation(result, pending);
       verifyPostedSignature(status, signedTransaction);
@@ -479,7 +480,7 @@ function Participant({ config: publicConfig, en, identity, authLoading, onOpenLo
           onSign={signAndSubmit} onCancel={cancelReview} />
         {position && (!operation || isTerminal(operation.state)) && <>
           {buyOpen && position.tokenBalance > 0n && <div className="worm-pilot-actions">
-            <Tabs label={label(en, 'Outcome', 'Resultado')} value={side} onChange={setSide}
+            <Tabs label={label(en, 'Outcome', 'Resultado')} value={side} onChange={onSideChange}
               options={[{ value: 'yes', label: label(en, 'Yes', 'Sí') }, { value: 'no', label: 'No' }]} />
             <Tabs label={label(en, 'Test shares', 'Participaciones de prueba')} value={shares} onChange={setShares}
               options={config.ticketShares.map(value => ({ value, label: value }))} />
@@ -499,7 +500,7 @@ function Participant({ config: publicConfig, en, identity, authLoading, onOpenLo
   );
 }
 
-export default function WormSolanaPilot({ marketId, lang, onOpenLogin }) {
+export default function WormSolanaPilot({ marketId, lang, onOpenLogin, side, onSideChange }) {
   const en = lang === 'en';
   const [config, setConfig] = useState(null);
   const { authenticated, loading, user } = usePointsAuth();
@@ -508,21 +509,27 @@ export default function WormSolanaPilot({ marketId, lang, onOpenLogin }) {
     : null;
   useEffect(() => {
     const controller = new AbortController();
-    request({ view: 'config' }, { signal: controller.signal }).then(data => {
-      if (!controller.signal.aborted && data.wallet === null) setConfig(verifyPilotConfig(data));
+    request({ view: 'config', marketId }, { signal: controller.signal }).then(async data => {
+      if (data.wallet !== null) return;
+      const verified = await verifyPilotConfig(data, marketId);
+      if (!controller.signal.aborted) setConfig(verified);
     }).catch(() => {
       // The reference market stays readable when the pilot is disabled or unverifiable.
     });
     return () => controller.abort();
-  }, []);
+  }, [marketId]);
   return (
-    <section className="external-panel worm-solana-demo" data-worm-solana-demo={marketId} aria-labelledby="worm-market-demo">
+    <section className="worm-solana-demo" data-worm-solana-demo={marketId} aria-labelledby="worm-market-demo">
       <h2 id="worm-market-demo">Solana Devnet demo</h2>
-      <p>{label(en, 'SOL dips to $50 by December 31. This demo uses test MXNP and a simulated result.',
-        'SOL baja a US$50 antes de fin de año. Esta demo usa MXNP de prueba y un resultado simulado.')}</p>
+      <p>{config?.mode === 'live'
+        ? label(en, 'Trade this market on Solana Devnet with test MXNP at live Worm prices. Settlement follows the Polymarket result.',
+          'Opera este mercado en Solana Devnet con MXNP de prueba a precios en vivo de Worm. Se liquida con el resultado de Polymarket.')
+        : label(en, 'SOL dips to $50 by December 31. This demo uses test MXNP and a simulated result.',
+          'SOL baja a US$50 antes de fin de año. Esta demo usa MXNP de prueba y un resultado simulado.')}</p>
       {config?.marketId === marketId &&
         <Participant key={JSON.stringify([config.market, identity?.suborgId, identity?.ethereumAddress])}
-          config={config} en={en} identity={identity} authLoading={loading} onOpenLogin={onOpenLogin} />}
+          config={config} en={en} identity={identity} authLoading={loading} onOpenLogin={onOpenLogin}
+          side={side} onSideChange={onSideChange} />}
     </section>
   );
 }
