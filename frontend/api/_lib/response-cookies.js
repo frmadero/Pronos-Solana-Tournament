@@ -6,3 +6,10 @@ export function appendResponseCookie(res, cookie) {
     .filter(value => !String(value).startsWith(`${name}=`));
   res.setHeader('Set-Cookie', existing.length ? [...existing, cookie] : cookie);
 }
+
+export function readCookie(headers = {}, name) {
+  const raw = headers.cookie || headers.Cookie;
+  if (typeof raw !== 'string') return null;
+  return raw.split(';').map(part => part.trim())
+    .find(part => part.startsWith(`${name}=`))?.slice(name.length + 1) || null;
+}

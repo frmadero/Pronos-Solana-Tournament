@@ -848,7 +848,7 @@ async function cmdRun() {
   const dirtyWorkingTree = execSync('git status --porcelain', { cwd: HERE }).toString().trim() !== '';
   const previous = await loadState();
   if ((previous.deployment ?? previous.setup)?.browserBuyers) {
-    throw new Error('This cycle uses browser buyers. Use the hosted flow and browser-proof.');
+    throw new Error('This cycle uses browser buyers. Use the Devnet operator app and browser-proof.');
   }
   if (previous.operations.some(row => row.source === 'browser')) {
     throw new Error('This is a browser rehearsal. Finish with finalize and browser-proof instead.');

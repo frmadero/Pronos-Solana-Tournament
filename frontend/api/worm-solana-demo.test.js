@@ -13,8 +13,10 @@ import { WORM_SOLANA_DEMO } from '../shared/worm-solana-demo.js';
 import { createWormSolanaProgram } from '../shared/worm-solana-program.js';
 
 const now = Date.parse('2026-12-05T14:00:00Z');
-const env = { VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_REF: 'worm-tournament', WORM_PREVIEW_ENABLED: 'true',
-  WORM_TOURNAMENT_FEATURED_EVENT_ID: WORM_SOLANA_DEMO.eventId, WORM_SOLANA_DEMO_EXECUTION_ENABLED: 'true' };
+const origin = 'http://127.0.0.1:4173';
+const env = { WORM_SOLANA_DEVNET_ENABLED: 'true', WORM_PREVIEW_ENABLED: 'true',
+  WORM_SOLANA_DEMO_EXECUTION_ENABLED: 'true', SOLANA_AUTH_ORIGIN: origin,
+  SOLANA_SESSION_SECRET: 'solana-rehearsal-session-test-secret' };
 const record = {
   deployment: 'devnet-sol50-rehearsal', mode: 'replay', cycleId: 1050, marketId: 'replay-sol-50',
   wormChildId: WORM_SOLANA_DEMO.marketId, wormParentId: WORM_SOLANA_DEMO.eventId,
@@ -63,7 +65,7 @@ function memoryStore() {
 function demoEnrollment(solanaAddress, index) {
   const digit = String(index);
   const uuid = value => `${value.repeat(8)}-${value.repeat(4)}-${value.repeat(4)}-${value.repeat(4)}-${value.repeat(12)}`;
-  return { email: `demo${digit}@example.com`, suborgId: uuid(digit), walletAddress: `0x${digit.repeat(40)}`,
+  return { email: `demo${digit}@example.com`, suborgId: uuid(digit),
     solanaAddress, sessionProfileId: uuid('a'), apiPublicKey: `02${digit.repeat(64)}`, apiPrivateKey: digit.repeat(64) };
 }
 
@@ -77,8 +79,7 @@ function arrange({ getSession } = {}) {
   const alice = buyer.publicKey;
   const other = Keypair.generate().publicKey;
   const accounts = [demoEnrollment(alice.toBase58(), 1), demoEnrollment(other.toBase58(), 2)];
-  const tournamentEnv = { ...env, POINTS_SESSION_SECRET: 'demo-session-secret-for-tests',
-    WORM_TOURNAMENT_TURNKEY_TEST_ACCOUNTS: JSON.stringify(accounts) };
+  const tournamentEnv = { ...env, WORM_TOURNAMENT_TURNKEY_TEST_ACCOUNTS: JSON.stringify(accounts) };
   const programId = new PublicKey(PROGRAM_ID);
   const mint = Keypair.generate().publicKey;
   const programData = Keypair.generate().publicKey;
@@ -144,7 +145,8 @@ async function request(handler, { query = 'view=config', headers, body } = {}) {
   const res = { headers: {}, setHeader(key, value) { this.headers[key] = value; },
     status(code) { this.code = code; return this; }, json(value) { this.value = value; return this; } };
   await handler({ url: `/api/worm-solana-demo?${query}`, method: body ? 'POST' : 'GET', body,
-    headers: { host: 'tournament.vercel.app', 'content-type': 'application/json', ...headers } }, res);
+    socket: { remoteAddress: '127.0.0.1', localAddress: '127.0.0.1', localPort: 4173 },
+    headers: { host: '127.0.0.1:4173', 'content-type': 'application/json', ...(body && { origin }), ...headers } }, res);
   return res;
 }
 
@@ -168,10 +170,10 @@ function deploymentEnv(config) {
     WORM_SOLANA_DEMO_QUOTE_SECRET_KEY: JSON.stringify([...config.signer.secretKey]) };
 }
 
-test('requires branch and feature gates, an allowlisted wallet and an expected JSON request origin', async () => {
+test('requires Devnet execution gates, an allowlisted wallet and an expected JSON request origin', async () => {
   const never = () => assert.fail('handler accessed gated resources');
-  for (const disabled of [{}, { ...env, VERCEL_ENV: 'production' }, { ...env, VERCEL_GIT_COMMIT_REF: 'worm' },
-    { ...env, WORM_SOLANA_DEMO_EXECUTION_ENABLED: 'false' }, { ...env, VERCEL_GIT_COMMIT_REF: 'codex/worm-tournament-test' }]) {
+  for (const disabled of [{}, { ...env, WORM_SOLANA_DEVNET_ENABLED: 'false' },
+    { ...env, WORM_SOLANA_DEMO_EXECUTION_ENABLED: 'false' }, { ...env, WORM_PREVIEW_ENABLED: 'false' }]) {
     const handler = createWormSolanaDemoHandler({ env: disabled, loadConfig: never });
     errorIs(await request(handler), 404, 'solana_demo_disabled');
   }
@@ -183,7 +185,7 @@ test('requires branch and feature gates, an allowlisted wallet and an expected J
     headers: { origin: 'https://unrelated.example' } });
   assert.equal(crossOrigin.code, 403);
   assert.equal(crossOrigin.value.error, 'cross_origin_state_change');
-  errorIs(await request(handler, { body: { action: 'claim', wallet: wrong }, headers: { origin: 'https://pronos.io' } }),
+  errorIs(await request(handler, { body: { action: 'claim', wallet: wrong }, headers: { origin } }),
     403, 'demo_wallet_not_allowed');
   const result = await request(handler);
   assert.equal(result.code, 200);
@@ -197,12 +199,12 @@ test('requires branch and feature gates, an allowlisted wallet and an expected J
 });
 
 test('public visitors can browse but only a Solana session can access wallet operations', async () => {
-  for (const getSession of [() => null, () => ({ sub: 'pointbreak-session' })]) {
+  for (const getSession of [() => null, () => ({ sub: 'unscoped-session' })]) {
     const { handler, buyer } = arrange({ getSession });
     const wallet = buyer.publicKey.toBase58();
     assert.equal((await request(handler)).code, 200);
     errorIs(await request(handler, { query: `view=position&wallet=${wallet}` }), 401, 'not_authenticated');
-    errorIs(await request(handler, { body: { action: 'claim', wallet }, headers: { origin: 'https://pronos.io' } }),
+    errorIs(await request(handler, { body: { action: 'claim', wallet }, headers: { origin } }),
       401, 'not_authenticated');
   }
 });
@@ -262,11 +264,11 @@ test('funding quote rejects other deployments, sessions, checkout instructions a
   let externalRequests = 0;
   const setup = (change = {}) => createWormSolanaDemoHandler({ env: dyneroxEnv,
     getSession: () => fundingSession, dyneroxFetch: async () => { externalRequests += 1; return Response.error(); }, ...change });
-  for (const disabled of [{ VERCEL_ENV: 'production' }, { VERCEL_GIT_COMMIT_REF: 'worm' },
+  for (const disabled of [{ WORM_SOLANA_DEVNET_ENABLED: 'false' }, { WORM_PREVIEW_ENABLED: 'false' },
     { WORM_SOLANA_DEMO_EXECUTION_ENABLED: 'false' }]) {
     errorIs(await request(setup({ env: { ...dyneroxEnv, ...disabled } }), { body: fundingBody }), 404, 'solana_demo_disabled');
   }
-  for (const session of [null, { sub: 'standard-points' }, { aud: WORM_TOURNAMENT_SESSION_AUDIENCE },
+  for (const session of [null, { sub: 'unscoped-session' }, { aud: WORM_TOURNAMENT_SESSION_AUDIENCE },
     { ...fundingSession, sub: secondFundingSession.sub }, { ...fundingSession, email: 'removed@example.com' }]) {
     errorIs(await request(setup({ getSession: () => session }), { body: fundingBody }), 401, 'not_authenticated');
   }
@@ -288,7 +290,7 @@ test('funding quote maps provider errors and bounds the response', async () => {
   for (const upstream of [() => { throw new Error('fetch detail'); },
     () => new Response('raw provider detail', { status: 429 }), () => new Response('not json', { status: 201 }),
     () => new Response(' '.repeat(16_385), { status: 201 }),
-    () => Response.json({ ...quoteResponse, to_network: 'polygon' }, { status: 201 }),
+    () => Response.json({ ...quoteResponse, to_network: 'unsupported' }, { status: 201 }),
     () => Response.json({ ...quoteResponse, from_amount: '299.999999999999999' }, { status: 201 }),
     () => Response.json({ ...quoteResponse, to_amount: '0.0000001' }, { status: 201 }),
   ]) {
@@ -315,35 +317,24 @@ test('funding quote caps Stage calls per session and renews the window', async (
   assert.equal(calls, 10);
 });
 
-test('requires a Points admin session for the localized frozen Devnet catalog', async t => {
-  const values = {
-    POINTS_SESSION_SECRET: 'test-devnet-admin-session-secret',
-    POINTS_ADMIN_USERNAMES: 'reviewer',
-    VERCEL_GIT_COMMIT_REF: 'catalog-guard-test',
-    WORM_REDIS_NAMESPACE: 'catalog-guard-test',
-    WORM_TOURNAMENT_TURNKEY_TEST_ACCOUNTS: '',
-  };
-  for (const [key, value] of Object.entries(values)) {
-    const previous = process.env[key];
-    t.after(() => {
-      if (previous === undefined) delete process.env[key];
-      else process.env[key] = previous;
-    });
-    process.env[key] = value;
-  }
-  const cookie = username => 'pronos_points_session=' + createSessionToken({ suborgId: 'test-suborg', username });
+test('requires a permitted Solana operator for the localized Devnet catalog', async () => {
+  const reviewer = demoEnrollment(Keypair.generate().publicKey.toBase58(), 1);
+  const visitorAccount = demoEnrollment(Keypair.generate().publicKey.toBase58(), 2);
+  const auth = { ...env, SOLANA_ADMIN_EMAILS: reviewer.email,
+    WORM_TOURNAMENT_TURNKEY_TEST_ACCOUNTS: JSON.stringify([reviewer, visitorAccount]) };
+  const cookie = account => 'pronos_solana_session=' + createSessionToken({ suborgId: account.suborgId, email: account.email }, auth);
   const catalog = devnetCatalog();
-  const frozen = { ...env, WORM_TOURNAMENT_CATALOG_FROZEN: 'true',
+  const frozen = { ...auth, WORM_TOURNAMENT_CATALOG_FROZEN: 'true',
     WORM_SOLANA_DEMO_DEPLOYMENT: JSON.stringify({ catalog: { cycleId: catalog.cycleId, digest: catalogDigest(catalog) } }) };
   const handler = createWormSolanaDemoHandler({ env: frozen, now: () => now,
     loadConfig: () => assert.fail('Discovery must not read wallet config') });
   const anonymous = await request(handler, { query: 'view=markets' });
   assert.equal(anonymous.code, 401);
   assert.equal(anonymous.value.error, 'not_authenticated');
-  const visitor = await request(handler, { query: 'view=markets', headers: { cookie: cookie('visitor') } });
+  const visitor = await request(handler, { query: 'view=markets', headers: { cookie: cookie(visitorAccount) } });
   assert.equal(visitor.code, 403);
-  assert.equal(visitor.value.error, 'not_admin');
-  const list = await request(handler, { query: 'view=markets', headers: { cookie: cookie('reviewer') } });
+  assert.equal(visitor.value.error, 'forbidden');
+  const list = await request(handler, { query: 'view=markets', headers: { cookie: cookie(reviewer) } });
   assert.equal(list.code, 200);
   const { markets } = list.value.data;
   assert.equal(markets.length, Object.keys(catalog.markets).length);
@@ -498,7 +489,7 @@ test('positions preview only the finalized unclaimed payout from their winning s
 
 test('the durable store uses shared transport only with isolated bounded atomic keys', async () => {
   const url = 'https://demo-state.upstash.io';
-  const settings = { WORM_REDIS_NAMESPACE: 'pronos-worm-tournament', KV_REST_API_URL: url, KV_REST_API_TOKEN: 'test-token' };
+  const settings = { WORM_REDIS_REST_URL: url, WORM_REDIS_REST_TOKEN: 'test-token' };
   const namespace = 'a'.repeat(64);
   assert.throws(() => createWormSolanaDemoStore({ env: { ...settings, WORM_SOLANA_DEMO_REDIS_REST_URL: url }, namespace }),
     { message: 'demo_store_unavailable' });

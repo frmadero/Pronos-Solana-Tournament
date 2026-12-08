@@ -5,7 +5,7 @@ import { verifiedWormSettlement } from '../../../shared/worm-settlement.js';
 import { validWormTopicCutoff, wormTopicFilter } from '../../../shared/worm-topic-filters.js';
 import { validWormEventId } from './wormRoutes.js';
 
-const ENDPOINT = '/api/worm-preview';
+const ENDPOINT = `${import.meta.env?.BASE_URL ?? '/'}api/worm-preview`;
 export const WORM_TICKETS_MXN = [100, 300, 1000];
 const DEFAULT_RETRY_MS = 30_000;
 

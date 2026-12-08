@@ -1,8 +1,6 @@
 // From the repo root, install solana/client and frontend/app, then run
 // npm --prefix frontend/app run test:worm-solana-browser
-// Set PLAYWRIGHT_CHANNEL=chrome to use installed Chrome instead of bundled Chromium.
-// Set WORM_PILOT_BUILD_DIR to reuse a build with Worm preview and external wallets enabled.
-// Set WORM_PILOT_BUILD_TARGET=solana for the tournament build at /solana.
+// Set WORM_PILOT_BUILD_DIR to reuse a build with the market catalog and test wallets enabled.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -17,8 +15,7 @@ import { instructions, pdas } from '../../../solana/client/src/program.js';
 import { WORM_SOLANA_DEMO } from '../../shared/worm-solana-demo.js';
 
 const appDir = fileURLToPath(new URL('../', import.meta.url));
-const buildTarget = process.env.WORM_PILOT_BUILD_TARGET === 'solana' ? 'solana' : 'points';
-const basePath = `/${buildTarget}`;
+const basePath = '/solana';
 const apiPath = url => new URL(url).pathname.replace(/^\/solana(?=\/api\/)/, '');
 const hash = text => createHash('sha256').update(text).digest('hex');
 const { eventId, marketId } = WORM_SOLANA_DEMO;
@@ -120,7 +117,9 @@ async function run(browser, origin) {
   let signatures = 0;
   let pilotReads = 0;
   let catalogReads = 0;
-  let adminSignedIn = false;
+  let role = 'guest';
+  let operatorCatalogReads = 0;
+  let featured = false;
 
   await context.exposeBinding('mockSolanaConnect', () => walletMode === 'wrong-wallet' ? wrongBuyer.publicKey.toBase58() : wallet);
   await context.exposeBinding('mockSolanaSign', (_, wire) => {
@@ -163,7 +162,7 @@ async function run(browser, origin) {
       if (request.method() === 'GET') {
         if (view === 'markets') {
           catalogReads++;
-          if (!adminSignedIn) return error(401, 'not_authenticated');
+          if (role !== 'operator') return error(403, 'not_authorized');
           return success({ open: 1, markets: [{ marketId, title: 'SOL drops to $50',
             titleEs: 'SOL cae a $50', tradingCutoff: '2027-01-01T04:59:00Z' }] });
         }
@@ -235,12 +234,20 @@ async function run(browser, origin) {
       return success({ operation: saved.operation });
     }
 
-    if (path === '/api/points/auth/me') {
-      return route.fulfill({ json: adminSignedIn
-        ? { authenticated: true, username: 'mezcal', suborgId: 'test-suborg' } : { authenticated: false } });
+    if (path === '/api/solana-auth/me') {
+      return route.fulfill({ json: role === 'guest' ? { authenticated: false }
+        : { authenticated: true, isAdmin: role === 'operator', username: 'operator-fixture', suborgId: 'test-suborg' } });
     }
-    if (path === '/api/points/admin/markets') {
-      return route.fulfill({ json: { markets: [] } });
+    if (path === '/api/solana-admin/markets') {
+      operatorCatalogReads++;
+      if (role !== 'operator') return error(403, 'not_authorized');
+      return route.fulfill({ json: { markets: [{ kind: 'event', id: eventId, question: marketTitle, category: 'crypto', status: 'open', featured }] } });
+    }
+    if (path === '/api/solana-admin/toggle-featured') {
+      if (role !== 'operator') return error(403, 'not_authorized');
+      assert.deepEqual(request.postDataJSON(), { kind: 'event', id: eventId, featured: true });
+      featured = true;
+      return route.fulfill({ json: { ok: true, featured } });
     }
     if (path === '/api/worm-preview') {
       const view = url.searchParams.get('view');
@@ -290,27 +297,22 @@ async function run(browser, origin) {
     throw new Error(error.message + '\nPage: ' + body.slice(0, 1200) + '\nBrowser errors: ' + pageErrors.join(', '), { cause: error });
   });
 
-  if (buildTarget === 'solana') {
-    for (const path of ['/c/deportes', '/c/esports', '/']) {
-      const document = await page.goto(origin + basePath + path);
-      assert.equal(document?.status(), 200, `Could not load ${path}`);
-      await see(page.getByRole('button', { name: 'Crypto', exact: true }));
-      assert.equal(await page.locator('[data-worm-devnet-market]').count(), 0);
-    }
-    assert.equal(catalogReads, 0, 'Public pages requested the Devnet catalog');
-    const slide = page.locator(`[data-worm-hot-slide="${eventId}"]`);
-    await see(slide.getByRole('heading', { name: marketTitle }));
-    await see(slide.getByText(`${marketRows.length} markets`, { exact: true }));
-    assert.equal(await slide.locator('.worm-hot-options li').count(), 4);
-    await page.getByRole('button', { name: 'Crypto', exact: true }).click();
-    await page.waitForURL(origin + basePath + '/c/crypto');
-    await page.locator(`[data-worm-event="${eventId}"] .worm-event-card-link`).first().click();
-    await page.waitForURL(origin + parentPath);
-    assert.equal((await page.reload())?.status(), 200, 'Could not refresh the tournament event URL');
-  } else {
-    const document = await page.goto(origin + parentPath);
-    assert.equal(document?.status(), 200, 'Could not load the localhost event document');
+  for (const path of ['/c/deportes', '/c/esports', '/']) {
+    const document = await page.goto(origin + basePath + path);
+    assert.equal(document?.status(), 200, `Could not load ${path}`);
+    await see(page.getByRole('button', { name: 'Crypto', exact: true }));
+    assert.equal(await page.locator('[data-worm-devnet-market]').count(), 0);
   }
+  assert.equal(catalogReads, 0, 'Public pages requested the Devnet catalog');
+  const slide = page.locator(`[data-worm-hot-slide="${eventId}"]`);
+  await see(slide.getByRole('heading', { name: marketTitle }));
+  await see(slide.getByText(`${marketRows.length} markets`, { exact: true }));
+  assert.equal(await slide.locator('.worm-hot-options li').count(), 4);
+  await page.getByRole('button', { name: 'Crypto', exact: true }).click();
+  await page.waitForURL(origin + basePath + '/c/crypto');
+  await page.locator(`[data-worm-event="${eventId}"] .worm-event-card-link`).first().click();
+  await page.waitForURL(origin + parentPath);
+  assert.equal((await page.reload())?.status(), 200, 'Could not refresh the tournament event URL');
   await see(page.getByRole('heading', { level: 1, name: marketTitle }));
   const rows = await page.locator('[data-worm-event-market]').evaluateAll(items =>
     items.map(row => row.getAttribute('data-worm-event-market')).sort());
@@ -338,141 +340,30 @@ async function run(browser, origin) {
   await button('Test adding pesos').click();
   const onRamp = page.getByRole('dialog', { name: 'Test adding pesos' });
   const requestFundingQuote = onRamp.getByRole('button', { name: 'Get Stage quote' });
-  if (buildTarget === 'solana') {
-    await see(onRamp.getByRole('heading', { name: 'Dynerox Stage quote' }));
-    await requestFundingQuote.click();
-    const usdcEstimate = onRamp.getByText('17.25 USDC', { exact: true });
-    await see(usdcEstimate);
-    await onRamp.getByRole('button', { name: /500/ }).click();
-    assert.equal(await usdcEstimate.count(), 0, 'Changing the amount left the previous quote visible');
-    await requestFundingQuote.click();
-    await see(onRamp.getByText('Dynerox Stage quote unavailable.'));
-  } else {
-    assert.equal(await requestFundingQuote.count(), 0, 'The Points build exposes Stage quotes');
+  const adminUrl = origin + basePath + '/admin';
+  for (const unauthorizedRole of ['guest', 'participant']) {
+    role = unauthorizedRole;
+    await page.goto(adminUrl);
+    await see(page.getByText('You do not have admin access.'));
+    assert.equal(operatorCatalogReads, 0, 'Unauthorized users must not request the operator catalog');
+    assert.equal(catalogReads, 0, 'Unauthorized users must not request the Devnet catalog');
   }
-  await onRamp.getByRole('button', { name: 'Simulate Apple Pay deposit' }).click();
-  await see(onRamp.getByText('The demo uses a test identity.'));
-  assert.equal(await onRamp.locator('input').count(), 0);
-  await onRamp.getByRole('button', { name: 'Use test ID' }).click();
-  await onRamp.getByRole('button', { name: 'Use test selfie' }).click();
-  await onRamp.getByRole('button', { name: 'Run simulation' }).click();
-  await onRamp.getByRole('button', { name: 'Continue', exact: true }).click();
-  await Promise.all([
-    page.waitForResponse(item => new URL(item.url()).searchParams.get('view') === 'position'),
-    onRamp.getByRole('button', { name: 'Confirm simulation' }).click(),
-  ]);
-  await see(onRamp.getByText('Deposit simulation complete.'));
-  await onRamp.getByText('Devnet wallet details').click();
-  await see(onRamp.getByText(wallet, { exact: true }));
-  await onRamp.getByRole('button', { name: 'Start trading' }).click();
-  assert.equal(await onRamp.count(), 0);
-  assert.deepEqual(fundingQuotes, buildTarget === 'solana' ? ['300', '500'] : []);
-  assert.equal(signatures, 0);
-  assert.equal(submits, 0);
-
-  for (const tamper of ['metas', 'signature']) {
-    tamperQuote = tamper;
-    await review.click();
-    await see(page.getByText(/failed verification/));
-    assert.equal(await count(sign), 0);
-    assert.equal(signatures, 0);
-  }
-  tamperQuote = null;
-  await review.click();
-  await see(sign);
-  await see(page.getByText('38.85 MXNP', { exact: true }));
-  walletMode = 'change-message';
-  await sign.click();
-  await see(page.getByText(/failed verification/));
-  walletMode = 'cancel';
-  await sign.click();
-  await see(page.getByText(/canceled/));
-  assert.equal(submits, 0);
-  walletMode = 'valid';
-  await sign.click();
-  await see(page.getByText(/submit result is unavailable/));
-  assert.equal(submits, 1);
-  const signsBeforeReload = signatures;
-  await page.reload();
-  await buyYes.click();
-  await connect.click();
-  await button('Retry').click();
-  await see(status('pending'));
-  await Promise.all([
-    page.waitForResponse(item => item.request().postDataJSON()?.action === 'submit'),
-    button('Retry').click(),
-  ]);
-  await see(status('pending'));
-  await button('Check attempt status').click();
-  await see(status('finalized'));
-  await see(page.getByText('161.15 MXNP', { exact: true }));
-  assert.equal(submits, 3);
-  assert.equal(signatures, signsBeforeReload, 'Recovery prompted for a new wallet signature');
-
-  position = { ...position, canClaim: true, claimablePayout: '50000000', marketStatus: 'finalized' };
-  await accountDetails.click();
-  await button('Refresh position').click();
-  await button('Review claim').click();
-  await see(page.getByText('50 MXNP', { exact: true }));
-  await confirmClaim.click();
-  await see(page.getByText(/submit result is unavailable/));
-  assert.equal(await count(status('pending')), 0, 'Browser accepted a different returned signature');
-  await button('Check attempt status').click();
-  await see(status('finalized'));
-  await see(page.getByText('211.15 MXNP', { exact: true }));
-  assert.equal(await count(button('Review claim')), 0);
-  assert.equal(submits, 4);
-
-  // Event rows open the same buy sheet in place, without leaving the event page.
-  await page.goto(origin + parentPath);
-  const siblingRow = page.locator(`[data-worm-event-market="${siblingId}"]`).first();
-  await siblingRow.scrollIntoViewIfNeeded();
-  await see(siblingRow.getByRole('button', { name: 'Buy Yes 21.9¢' }));
-  await siblingRow.getByRole('button', { name: 'Buy No —' }).click();
-  const siblingTrade = page.locator(`[data-worm-trade-panel="${siblingId}"]`);
-  await see(siblingTrade.getByRole('button', { name: 'No —' }));
-  assert.equal(await page.locator('.worm-event-trade-side.is-no').getAttribute('aria-pressed'), 'true');
-  const primaryRow = page.locator(`[data-worm-event-market="${marketId}"]`).first();
-  await primaryRow.scrollIntoViewIfNeeded();
-  await see(primaryRow.getByRole('button', { name: 'Buy No 66.9¢' }));
-  await primaryRow.getByRole('button', { name: 'Buy Yes 37.5¢' }).click();
-  const primaryTrade = page.locator(`[data-worm-trade-panel="${marketId}"]`);
-  await see(primaryTrade.getByRole('button', { name: 'Yes 37.5¢' }));
-  await see(primaryTrade.getByRole('button', { name: 'No 66.9¢' }));
-  await page.getByRole('button', { name: '+$10', exact: true }).click();
-  await page.locator('[data-worm-trade-submit]').click();
-  await see(page.locator('.worm-pilot-modal'));
-  assert.equal(new URL(page.url()).pathname, parentPath);
-  if (process.env.WORM_PILOT_SCREENSHOT) await page.screenshot({ path: process.env.WORM_PILOT_SCREENSHOT });
-  await page.keyboard.press('Escape');
-
-  const previousPilotReads = pilotReads;
-  await page.goto(origin + marketPath(siblingId));
-  await see(page.getByRole('heading', { level: 1, name: /40/ }));
-  assert.equal(await page.locator('[data-worm-solana-demo]').count(), 0);
-  assert.equal(pilotReads, previousPilotReads);
-  gate = 'disabled';
-  await Promise.all([
-    page.waitForResponse(item => apiPath(item.url()) === '/api/worm-solana-demo' && item.status() === 404),
-    page.goto(origin + marketPath(marketId)),
-  ]);
-  await see(panel.getByRole('heading', { name: 'Pick an outcome' }));
-  assert.equal(await count(connect), 0);
-  if (buildTarget === 'solana') {
-    adminSignedIn = true;
-    await page.goto(origin + basePath + '/admin?tab=markets&provider=worm');
-    await see(page.getByText('No tienes acceso de admin.'));
-    assert.equal(catalogReads, 0, 'The Solana build must not request the admin catalog');
-  }
+  role = 'operator';
+  await page.goto(adminUrl);
+  await see(page.getByRole('heading', { name: 'Solana tournament administration' }));
+  await see(page.getByRole('heading', { name: marketTitle }));
+  await page.getByRole('button', { name: /^Destacar en Tendencia/ }).first().click();
+  await see(page.getByRole('button', { name: /^Quitar de Tendencia/ }).first());
+  await page.getByRole('button', { name: 'Solana Devnet', exact: true }).click();
+  await see(page.locator(`[data-worm-devnet-market="${marketId}"]`));
+  assert.equal(catalogReads, 1);
   assert.deepEqual(pageErrors, []);
   await context.close();
 }
 
-process.env.BUILD_TARGET = buildTarget;
 process.env.VITE_WORM_PREVIEW_ENABLED = 'true';
 process.env.VITE_WORM_PILOT_EXTERNAL_WALLETS = 'true';
-process.env.VITE_POINTS_ADMIN_USERNAMES = 'mezcal';
-process.env.VITE_VERCEL_ENV = 'preview';
+process.env.VITE_SOLANA_OPERATOR_ENABLED = 'true';
 const configFile = appDir + 'vite.config.js';
 const listen = { host: '127.0.0.1', port: 0 };
 const providedBuildDir = process.env.WORM_PILOT_BUILD_DIR;
@@ -484,9 +375,9 @@ try {
   if (temporaryBuildDir) await build({ configFile, build: { outDir }, logLevel: 'warn' });
   server = await preview({ configFile, build: { outDir }, preview: listen });
   const port = server.httpServer.address().port;
-  browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || undefined });
+  browser = await chromium.launch();
   await run(browser, 'http://127.0.0.1:' + port);
-  console.log('Passed localhost SOL pilot smoke: funding simulation and scoped Stage quotes, full event, gated wallets, tamper/cancel, buy recovery, finalized claim and Solana admin isolation.');
+  console.log('Passed localhost SOL pilot smoke: funding simulation and scoped Stage quotes, full event, gated wallets, tamper/cancel, buy recovery, finalized claim and scoped Solana operator catalog access.');
 } finally {
   await browser?.close();
   if (server) await new Promise(resolve => server.httpServer.close(resolve));

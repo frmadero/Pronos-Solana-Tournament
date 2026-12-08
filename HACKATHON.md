@@ -21,7 +21,7 @@ npm run demo
 Open the printed `/solana/` address, usually `http://127.0.0.1:4173/solana/`. The command installs the
 frontend dependencies. The walkthrough uses a sample account, prices and balances.
 
-1. Choose **Iniciar sesión** and **Entrar a la demo**.
+1. Choose **Iniciar sesión**, then **Entrar a la demo**. This opens a sample account without an email, access code or API key.
 2. Open **Cartera de demo**, approve the sample wallet and choose **Agregar pesos con Apple Pay**.
    Use a fictional name and CURP such as `DEMO000000MDFXXX00` in the identity walkthrough.
 3. Open **¿Qué precio alcanzará Solana en 2026?** and choose **Baja a 50**. Buy or sell an outcome on
@@ -65,7 +65,7 @@ and [operator guide](solana/README.md) include the detailed evidence and replay 
 ```sh
 (cd solana && cargo test -p pronos_tournament)
 (cd solana/client && npm ci && npm test)
-(cd frontend && npm install && node --test api/_lib/worm-devnet-catalog.test.js)
+(cd frontend && npm ci && npm test)
 ```
 
 For the browser walkthrough, keep `npm run demo` running, install Chromium with

@@ -109,7 +109,7 @@ export async function changeWormAdminFeature({ body, admin, sql, env = process.e
     details = await loadWormAdminItem({ read, id, kind, now });
     if (details.status !== 'active') throw adminError('worm_market_not_open', 409);
   }
-  return { ok: true, ...(await setWormFeaturedPin(sql, { kind, id, featured, reviewer: admin.username, details })) };
+  return { ok: true, ...(await setWormFeaturedPin(sql, { kind, id, featured, reviewer: admin.email, details })) };
 }
 
 export function sendWormAdminFailure(res, error) {

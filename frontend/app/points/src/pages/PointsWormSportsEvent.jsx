@@ -12,7 +12,6 @@ import { toWormPronosCard } from '../lib/wormDiscovery.js';
 import { formatWormEventDate, wormEventSchedule } from '../lib/wormEvents.js';
 import './PointsExternalMarkets.css';
 
-const VENUE_LABELS = { polymarket: 'Polymarket', kalshi: 'Kalshi', betdex: 'BetDEX', hyperliquid: 'Hyperliquid' };
 
 function SportsEvent({ eventId }) {
   const lang = useLang();
@@ -28,8 +27,7 @@ function SportsEvent({ eventId }) {
     wormClient.sportsEvent(eventId, { lang, signal: controller.signal }).then(rows => {
       if (controller.signal.aborted) return;
       const cards = rows.map(row => toWormPronosCard(row, { lang })).filter(Boolean);
-      const venues = [...new Set(rows.flatMap(row => (row.venues ?? []).map(venue => VENUE_LABELS[venue.venue]).filter(Boolean)))];
-      setDetail({ key, venues, cards: orderPointsMarkets(cards, 'closing') });
+      setDetail({ key, cards: orderPointsMarkets(cards, 'closing') });
     }).catch(() => {
       if (!controller.signal.aborted) setDetail({ key, error: true });
     });
@@ -51,7 +49,6 @@ function SportsEvent({ eventId }) {
       <header className="external-detail-header">
         <div className="external-venue-label">
           <span>{en ? 'Source' : 'Fuente'}</span><strong>Worm</strong>
-          {active?.venues?.length > 0 && <span>· {active.venues.join(' / ')}</span>}
         </div>
         <h1>{title}</h1>
         <WormEventVolume markets={cards} volumes={volumes} lang={lang} openOnly />

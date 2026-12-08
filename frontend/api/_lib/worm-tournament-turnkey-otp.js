@@ -55,13 +55,16 @@ async function submitOtp(account, operation, parameters) {
 
 export async function initTournamentOtp(account) {
   const { otpId, otpEncryptionTargetBundle } = await submitOtp(account, 'init_otp', {
-    appName: 'Pronos Tournament',
+    appName: 'Pronos Solana',
     otpType: 'OTP_TYPE_EMAIL',
     contact: account.email,
     otpLength: 6,
     alphanumeric: false,
   });
-  if (!otpId || !otpEncryptionTargetBundle) throw new Error('turnkey_otp_incomplete_challenge');
+  if (typeof otpId !== 'string' || !otpId || otpId.length > 128
+    || typeof otpEncryptionTargetBundle !== 'string' || !otpEncryptionTargetBundle) {
+    throw new Error('turnkey_otp_incomplete_challenge');
+  }
   return { otpId, otpEncryptionTargetBundle };
 }
 
@@ -108,11 +111,13 @@ export async function logInTournamentOtp(account, { verificationToken, publicKey
       scheme: SIGNATURE_SCHEME, publicKey, message: clientSignature.message, signature: clientSignature.signature,
     },
     expirationSeconds: '3600',
+    invalidateExisting: false,
   });
   const claims = readTurnkeyJwtClaims(session);
+  const now = Math.floor(Date.now() / 1000);
   if (claims?.organization_id !== account.suborgId || claims.public_key !== publicKey
     || claims.session_profile_id !== sessionProfileId
-    || !Number.isInteger(claims.exp) || claims.exp <= Math.floor(Date.now() / 1000)) {
+    || !Number.isInteger(claims.exp) || claims.exp <= now || claims.exp > now + 3605) {
     throw new Error('turnkey_otp_unexpected_session_identity');
   }
   if (claims.scope !== expectedScope) throw new Error('turnkey_otp_unexpected_session_scope');

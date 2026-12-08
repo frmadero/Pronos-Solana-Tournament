@@ -27,9 +27,8 @@ const unavailable = () => demoError('demo_store_unavailable', 503);
 
 export function createWormSolanaDemoStore({ env, namespace, fetchImpl = globalThis.fetch }) {
   const explicit = env.WORM_SOLANA_DEMO_REDIS_REST_URL || env.WORM_SOLANA_DEMO_REDIS_REST_TOKEN;
-  const marketplace = env.WORM_REDIS_NAMESPACE === 'pronos-worm-tournament' && (env.KV_REST_API_URL || env.KV_REST_API_TOKEN);
   const [connection, token] = explicit ? [env.WORM_SOLANA_DEMO_REDIS_REST_URL, env.WORM_SOLANA_DEMO_REDIS_REST_TOKEN]
-    : marketplace ? [env.KV_REST_API_URL, env.KV_REST_API_TOKEN] : [env.WORM_REDIS_REST_URL, env.WORM_REDIS_REST_TOKEN];
+    : [env.WORM_REDIS_REST_URL, env.WORM_REDIS_REST_TOKEN];
   let url;
   try { url = new URL(connection); } catch { throw unavailable(); }
   if (url.protocol !== 'https:' || !url.hostname.endsWith('.upstash.io') || url.port

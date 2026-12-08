@@ -18,9 +18,7 @@ export const WORM_SOLANA_DEMO_CYCLES = Object.freeze([1050, 1051, 1052]);
 
 export function isWormSolanaDemoEnabled(env) {
   return env?.WORM_PREVIEW_ENABLED === 'true'
-    && env.VERCEL_ENV === 'preview'
-    && env.VERCEL_GIT_COMMIT_REF === 'worm-tournament'
-    && env.WORM_TOURNAMENT_FEATURED_EVENT_ID === WORM_SOLANA_DEMO.eventId;
+    && env.WORM_SOLANA_DEVNET_ENABLED === 'true';
 }
 
 export function getWormTournamentFeature(env) {

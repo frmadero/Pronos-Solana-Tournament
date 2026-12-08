@@ -2,15 +2,15 @@ import {
   createCipheriv, createDecipheriv, createECDH, createHash, createPublicKey, ECDH, randomBytes, verify,
 } from 'node:crypto';
 import bs58 from 'bs58';
-import { readCookie } from './mvp-access-gate.js';
-import { appendResponseCookie } from './response-cookies.js';
+import { appendResponseCookie, readCookie } from './response-cookies.js';
 import { clientIp, rateLimit } from './rate-limit.js';
+import { isValidSolanaEmail, solanaAuthRequestOrigin, solanaSessionSecret } from './worm-tournament-turnkey-auth.js';
 import { readTurnkeyJwtClaims, requestTournamentTurnkey } from './worm-tournament-turnkey-otp.js';
 
 export const SOLANA_WALLET_ENROLLMENT_PURPOSE = 'solana_wallet_enrollment';
 
 const COOKIE = 'pronos_sol_wallet_enrollment';
-const COOKIE_PATH = '/solana/api/points/auth/verify-otp';
+const COOKIE_PATH = '/solana/api/solana-auth/verify-otp';
 const CHALLENGE_SECONDS = 300;
 const SESSION_SECONDS = 120;
 const DERIVATION_PATH = "m/44'/501'/0'/0'";
@@ -19,7 +19,6 @@ const SIGNATURE_SCHEME = 'CLIENT_SIGNATURE_SCHEME_API_P256';
 const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 const HEX_32 = /^[0-9a-f]{64}$/;
 const PUBLIC_KEY = /^0[23][0-9a-f]{64}$/;
-const ALLOWED_EMAILS = ['fran@pronos.io', 'simon@pronos.io'];
 const KEYPAIR_ENV_NAMES = [
   'TURNKEY_API_PUBLIC_KEY', 'TURNKEY_API_PRIVATE_KEY',
   'TURNKEY_AUTH_API_PUBLIC_KEY', 'TURNKEY_AUTH_API_PRIVATE_KEY',
@@ -30,8 +29,7 @@ function enrollmentError(code, status = 502) {
 }
 
 function getConfig(env) {
-  if (env.VERCEL_ENV !== 'preview' || env.VERCEL_GIT_COMMIT_REF !== 'worm-tournament'
-    || env.WORM_TOURNAMENT_TURNKEY_ENROLLMENT_ENABLED !== 'true') return null;
+  if (!solanaSessionSecret(env) || env.WORM_TOURNAMENT_TURNKEY_ENROLLMENT_ENABLED !== 'true') return null;
   let config;
   try {
     config = JSON.parse(env.WORM_TOURNAMENT_TURNKEY_ENROLLMENT);
@@ -43,15 +41,14 @@ function getConfig(env) {
     || !HEX_32.test(config.cookieKey)
     || config.cookieKey === config.apiPrivateKey
     || KEYPAIR_ENV_NAMES.some(name => [config.apiPublicKey, config.apiPrivateKey].includes(env[name]?.trim().toLowerCase()))
-    || !Array.isArray(config.accounts) || config.accounts.length !== ALLOWED_EMAILS.length) return null;
+    || !Array.isArray(config.accounts) || !config.accounts.length || config.accounts.length > 20) return null;
   for (const account of config.accounts) {
-    if (!ALLOWED_EMAILS.includes(account?.email)
+    if (!isValidSolanaEmail(account?.email) || account.email !== account.email.trim().toLowerCase()
       || !UUID.test(account.suborgId) || account.suborgId === config.parentOrgId
-      || !UUID.test(account.walletId) || !UUID.test(account.ownerUserId)
-      || !/^0x[0-9a-f]{40}$/i.test(account.ethereumAddress)) return null;
+      || !UUID.test(account.walletId) || !UUID.test(account.ownerUserId)) return null;
   }
-  for (const field of ['email', 'suborgId', 'walletId', 'ownerUserId', 'ethereumAddress']) {
-    if (config.accounts[0][field].toLowerCase() === config.accounts[1][field].toLowerCase()) return null;
+  for (const field of ['email', 'suborgId', 'walletId', 'ownerUserId']) {
+    if (new Set(config.accounts.map(account => account[field])).size !== config.accounts.length) return null;
   }
   try {
     const key = createECDH('prime256v1');
@@ -64,11 +61,8 @@ function getConfig(env) {
 }
 
 function requestOrigin(req, env) {
-  if (env.VERCEL_ENV !== 'preview' || env.VERCEL_GIT_COMMIT_REF !== 'worm-tournament') return null;
-  const host = req.headers.host;
-  if (!host || ![env.VERCEL_URL, env.VERCEL_BRANCH_URL].includes(host)) return null;
-  const origin = `https://${host}`;
-  if (req.headers.origin !== origin || typeof req.headers.referer !== 'string') return null;
+  const origin = solanaAuthRequestOrigin(req, env);
+  if (!origin || typeof req.headers.referer !== 'string') return null;
   try {
     const page = new URL(req.headers.referer);
     return page.origin === origin && (page.pathname === '/solana' || page.pathname.startsWith('/solana/'))
@@ -79,8 +73,9 @@ function requestOrigin(req, env) {
   }
 }
 
-function setCookie(res, value, maxAge) {
-  appendResponseCookie(res, `${COOKIE}=${value}; Path=${COOKIE_PATH}; Max-Age=${maxAge}; HttpOnly; SameSite=Strict; Secure`);
+function setCookie(res, value, maxAge, origin) {
+  const secure = origin.startsWith('http:') ? '' : '; Secure';
+  appendResponseCookie(res, `${COOKIE}=${value}; Path=${COOKIE_PATH}; Max-Age=${maxAge}; HttpOnly; SameSite=Strict${secure}`);
 }
 
 function sealChallenge(config, origin, state) {
@@ -126,9 +121,7 @@ async function walletAccount(config, account) {
     paginationOptions: { limit: '100' },
   });
   if (!Array.isArray(accounts) || accounts.length >= 100
-    || accounts.some(wallet => wallet.organizationId !== account.suborgId || wallet.walletId !== account.walletId)
-    || !accounts.some(wallet => wallet.addressFormat === 'ADDRESS_FORMAT_ETHEREUM'
-      && wallet.address?.toLowerCase() === account.ethereumAddress.toLowerCase())) {
+    || accounts.some(wallet => wallet?.organizationId !== account.suborgId || wallet.walletId !== account.walletId)) {
     throw enrollmentError('wallet_enrollment_wallet_mismatch');
   }
   const solana = accounts.filter(wallet => wallet.path === DERIVATION_PATH);
@@ -149,13 +142,12 @@ async function verifyProfile(config) {
   }
 }
 
-function enrollRequest(req, res, env, phase) {
+function enrollRequest(req, res, env, phase, body) {
   res.setHeader('Cache-Control', 'no-store');
   const origin = requestOrigin(req, env);
   if (!origin) throw enrollmentError('wallet_enrollment_unavailable', 404);
   const config = getConfig(env);
   if (!config) throw enrollmentError('wallet_enrollment_unavailable', 503);
-  const body = req.body;
   const accepted = phase === 'init' ? ['purpose', 'email'] : ['purpose', 'email', 'otpId', 'suborgId', 'publicKey'];
   if (phase === 'verify') {
     accepted.push(...(Object.hasOwn(body ?? {}, 'encryptedOtpBundle')
@@ -186,9 +178,9 @@ function enrollmentFailure(res, error) {
   return res.status(502).json({ error: 'turnkey_unavailable' });
 }
 
-export async function beginSolanaWalletEnrollment(req, res, env = process.env) {
+export async function beginSolanaWalletEnrollment(req, res, env = process.env, input = req.body) {
   try {
-    const enrollment = enrollRequest(req, res, env, 'init');
+    const enrollment = enrollRequest(req, res, env, 'init', input);
     if (!enrollment) return;
     const { origin, config, account } = enrollment;
     // Confirm the profile and existing wallet before sending an OTP.
@@ -214,7 +206,7 @@ export async function beginSolanaWalletEnrollment(req, res, env = process.env) {
       otpId, exp: Date.now() + CHALLENGE_SECONDS * 1000,
       privateKey: key.getPrivateKey('hex').padStart(64, '0'),
     };
-    setCookie(res, sealChallenge(config, origin, state), CHALLENGE_SECONDS);
+    setCookie(res, sealChallenge(config, origin, state), CHALLENGE_SECONDS, origin);
     return res.status(200).json({ otpId, suborgId: account.suborgId, otpEncryptionTargetBundle, enrollmentPublicKey: publicKey });
   } catch (error) {
     return enrollmentFailure(res, error);
@@ -260,18 +252,18 @@ async function verifyApprovalCode({ config, account, body, origin }, state, res)
   const verified = readTurnkeyJwtClaims(verificationToken);
   if (typeof verified?.id !== 'string' || !verified.id || verified.public_key !== publicKey
     || typeof verified.contact !== 'string' || verified.contact.toLowerCase() !== account.email) {
-    setCookie(res, '', 0);
+    setCookie(res, '', 0, origin);
     throw enrollmentError('tournament_otp_challenge_invalid', 403);
   }
   const exp = Math.min(state.exp, Date.now() + SESSION_SECONDS * 1000);
   const approvedState = { ...state, exp, verificationPublicKey: publicKey, tokenDigest: tokenDigest(verificationToken) };
-  setCookie(res, sealChallenge(config, origin, approvedState), Math.floor((exp - Date.now()) / 1000));
+  setCookie(res, sealChallenge(config, origin, approvedState), Math.floor((exp - Date.now()) / 1000), origin);
   return res.status(200).json({ verificationToken });
 }
 
-export async function finishSolanaWalletEnrollment(req, res, env = process.env) {
+export async function finishSolanaWalletEnrollment(req, res, env = process.env, input = req.body) {
   try {
-    const enrollment = enrollRequest(req, res, env, 'verify');
+    const enrollment = enrollRequest(req, res, env, 'verify', input);
     if (!enrollment) return;
     const { origin, config, account, body } = enrollment;
     const { otpId, suborgId, publicKey, encryptedOtpBundle, verificationToken, clientSignature } = body;
@@ -298,7 +290,7 @@ export async function finishSolanaWalletEnrollment(req, res, env = process.env) 
       || !verified?.id || !validOwnerConsent(body, sessionPublicKey, verified.id)) {
       throw enrollmentError('tournament_otp_challenge_invalid', 403);
     }
-    setCookie(res, '', 0);
+    setCookie(res, '', 0, origin);
     const solanaAddress = await walletAccount(config, account);
     if (solanaAddress) return res.status(200).json({ ok: true, solanaAddress });
     await verifyProfile(config);

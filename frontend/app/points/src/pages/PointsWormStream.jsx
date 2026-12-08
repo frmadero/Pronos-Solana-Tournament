@@ -13,14 +13,6 @@ const HISTORY_GAP_SECONDS = 3_600;
 const percent = new Intl.NumberFormat('es-MX', { style: 'percent', maximumFractionDigits: 2 });
 const points = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 1, signDisplay: 'exceptZero' });
 const usdc = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 2 });
-const venueNames = {
-  worm: 'Worm',
-  polymarket: 'Polymarket',
-  kalshi: 'Kalshi',
-  hyperliquid: 'Hyperliquid',
-  betdex: 'BetDEX',
-};
-
 function useStreamFeed() {
   const [feed, setFeed] = useState(null);
   const [onAir, setOnAir] = useState(null);
@@ -93,11 +85,10 @@ function StreamMarket({ entry, reading, pending }) {
   const series = useMemo(() => history?.length >= 2 ? [{
     key: 'yes', label: 'Sí · Cierre', color: 'var(--green)', data: history,
   }] : [], [history]);
-  const venue = venueNames[snapshot?.venue];
   const { midpoint, status } = reading;
   const liquidity = snapshot?.liquidity;
-  const bookLabel = liquidity?.scope === 'primary_venue' && venue
-    ? `Libro principal de ${venue} · Fuente Worm`
+  const bookLabel = liquidity?.scope === 'primary_venue'
+    ? 'Libro principal · Fuente Worm'
     : 'Libro de Worm';
   const movement = midpoint === null ? null : snapshot?.movement;
   return (

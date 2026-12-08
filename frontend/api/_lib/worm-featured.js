@@ -9,7 +9,7 @@ export function wormFeaturedKey(kind, id) {
 export async function listWormFeaturedPins(sql, { includeDetails = false } = {}) {
   const rows = await sql`
     SELECT key, value, updated_at
-    FROM points_app_settings
+    FROM solana_market_settings
     WHERE key LIKE 'worm-featured:%'
     ORDER BY updated_at DESC, key
   `;
@@ -21,7 +21,7 @@ export async function listWormFeaturedPins(sql, { includeDetails = false } = {})
 }
 
 export async function loadWormFeaturedPins({ env = process.env, sqlFor } = {}) {
-  const connection = env.DATABASE_READ_URL || env.DATABASE_URL;
+  const connection = env.SOLANA_CATALOG_DATABASE_URL;
   if (!connection) return [];
   const connect = sqlFor ?? (await import('@neondatabase/serverless')).neon;
   return listWormFeaturedPins(connect(connection));
@@ -32,12 +32,12 @@ export async function setWormFeaturedPin(sql, { kind, id, featured, reviewer, de
   if (!key || typeof featured !== 'boolean') throw new TypeError('invalid_worm_feature');
   if (featured) {
     await sql`
-      INSERT INTO points_app_settings (key, value)
+      INSERT INTO solana_market_settings (key, value)
       VALUES (${key}, ${JSON.stringify({ reviewer, details })}::jsonb)
       ON CONFLICT (key) DO NOTHING
     `;
   } else {
-    await sql`DELETE FROM points_app_settings WHERE key = ${key}`;
+    await sql`DELETE FROM solana_market_settings WHERE key = ${key}`;
   }
   return { kind, id, featured };
 }

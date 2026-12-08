@@ -4,8 +4,6 @@ import { Keypair, Transaction, TransactionInstruction } from '@solana/web3.js';
 import { signPointsSolanaWalletTransaction } from './pointsSolanaSigner.js';
 
 const organizationId = 'user-org';
-const walletId = 'user-wallet';
-const ethereumAddress = '0x0123456789abcdef0123456789abcdef01234567';
 const owner = Keypair.generate();
 const quoteAuthority = Keypair.generate();
 const other = Keypair.generate();
@@ -20,19 +18,10 @@ function rehearsalTransaction(buy, payer = owner) {
   return transaction;
 }
 
-function signer({ transaction, account = owner, sign = unsigned => unsigned.partialSign(owner),
-  status = 'ACTIVITY_STATUS_COMPLETED', enrolledAddress }) {
+function signer({ transaction, sign = unsigned => unsigned.partialSign(owner),
+  status = 'ACTIVITY_STATUS_COMPLETED', enrolledAddress = address }) {
   const calls = [];
   const client = {
-    async getWalletAccounts(input) {
-      assert.equal(enrolledAddress, undefined, 'Scoped signing must not need wallet discovery');
-      assert.equal(input.organizationId, organizationId);
-      if (!input.walletId) return { accounts: [{ organizationId, walletId,
-        addressFormat: 'ADDRESS_FORMAT_ETHEREUM', address: ethereumAddress }] };
-      assert.equal(input.walletId, walletId);
-      return { accounts: [{ organizationId, walletId, addressFormat: 'ADDRESS_FORMAT_SOLANA',
-        curve: 'CURVE_ED25519', address: account.publicKey.toBase58() }] };
-    },
     async signTransaction(input) {
       calls.push(input);
       assert.equal(input.organizationId, organizationId);
@@ -46,7 +35,7 @@ function signer({ transaction, account = owner, sign = unsigned => unsigned.part
         signedTransaction: unsigned.serialize({ requireAllSignatures: false }).toString('hex') };
     },
   };
-  return { calls, run: () => signPointsSolanaWalletTransaction({ client, organizationId, ethereumAddress,
+  return { calls, run: () => signPointsSolanaWalletTransaction({ client, organizationId,
     address, enrolledAddress, transaction }) };
 }
 
@@ -70,7 +59,7 @@ test('claim signs as the same wallet without a quote authority', async () => {
 });
 
 test('a different Turnkey Solana address or transaction payer cannot request a signature', async () => {
-  const wrongAccount = signer({ transaction: rehearsalTransaction(true), account: other });
+  const wrongAccount = signer({ transaction: rehearsalTransaction(true), enrolledAddress: other.publicKey.toBase58() });
   await assert.rejects(wrongAccount.run, { code: 'wrong_wallet' });
   const wrongPayer = signer({ transaction: rehearsalTransaction(false, other) });
   await assert.rejects(wrongPayer.run, { code: 'unverified_transaction' });

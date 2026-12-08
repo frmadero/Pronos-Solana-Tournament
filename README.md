@@ -18,3 +18,9 @@ npm run demo
 
 Open the printed `/solana/` address and choose **Iniciar sesión** and then **Entrar a la demo**.
 The walkthrough runs with sample accounts, prices and balances.
+
+## Devnet source and operator tools
+
+The repository includes the Anchor program, the Devnet rehearsal CLI and public transaction receipts.
+The standalone Devnet app also keeps the Solana market administration panel and the server-side account
+checks, catalog storage and transaction services it uses. See the [operator guide](solana/README.md).

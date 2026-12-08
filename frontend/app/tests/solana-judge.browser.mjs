@@ -152,7 +152,7 @@ async function run(browser) {
     await wallet.getByText('Depósito simulado', { exact: true }).waitFor();
     await wallet.getByRole('button', { name: 'Cerrar', exact: true }).click();
 
-    step = 'buy and sell part of a Worm position';
+    step = 'buy and sell part of a position';
     await trade.getByRole('group', { name: 'Resultado' }).getByRole('button', { name: /^Sí\s*52\s*%$/ }).waitFor();
     await trade.getByLabel('Monto en MXN').fill('25');
     await trade.getByText('Ganancia si aciertas', { exact: true }).waitFor();
@@ -225,7 +225,7 @@ async function run(browser) {
 const browser = await chromium.launch();
 try {
   await run(browser);
-  console.log('Passed the offline Solana judge walkthrough: parent chart, demo sign-in, wallet, KYC, Apple Pay, Worm buy and sell, portfolio reload, and simulated SPEI.');
+  console.log('Passed the offline Solana judge walkthrough: parent chart, demo sign-in, wallet, KYC, Apple Pay, buy and sell, portfolio reload, and simulated SPEI.');
 } finally {
   await browser.close();
 }

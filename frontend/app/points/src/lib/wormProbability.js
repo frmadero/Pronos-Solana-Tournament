@@ -1,4 +1,4 @@
-// Polymarket-style cents with one decimal: 0.375 -> "37.5¢".
+// Display Worm share prices in cents with one decimal: 0.375 -> "37.5¢".
 export function wormCents(price) {
   if (!Number.isFinite(price)) return '—';
   if (price > 0 && price < 0.001) return '<0.1¢';

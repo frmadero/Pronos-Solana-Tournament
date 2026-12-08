@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { pointsPublicAssetSrc } from '@app/lib/publicAssets.js';
-import { teamProfilePath } from '@app/lib/teamProfiles.js';
 import { wormMarketPath } from '@app/lib/wormRoutes.js';
 import { useWormCardBook } from '../lib/useWormCardBook.js';
 import { wormClient } from '../lib/useWormCatalog.js';
@@ -10,33 +9,6 @@ import { wormOutcomePath, wormTeamMatch, wormTeamScope } from '../lib/wormOutcom
 import WormCardQuote from './WormCardQuote.jsx';
 import WormMarketVolume from './WormMarketVolume.jsx';
 import './WormSoccerRows.css';
-
-let directoryCache;
-let directoryRequest;
-
-function loadDirectoryLogos() {
-  directoryRequest ??= fetch('/api/team-directory', { credentials: 'include' })
-    .then(response => response.ok ? response.json() : null)
-    .then(data => {
-      if (data?.logos && typeof data.logos === 'object') directoryCache = data.logos;
-      return directoryCache;
-    })
-    .catch(() => undefined)
-    .finally(() => { directoryRequest = undefined; });
-  return directoryRequest;
-}
-
-export function useWormTeamDirectory(teams) {
-  const enabled = teams.some(team => team?.espnLeaguePath && !team.logoUrl);
-  const [logos, setLogos] = useState(directoryCache);
-  useEffect(() => {
-    if (!enabled || logos) return undefined;
-    let mounted = true;
-    loadDirectoryLogos().then(result => { if (mounted && result) setLogos(result); });
-    return () => { mounted = false; };
-  }, [enabled, logos]);
-  return logos ?? {};
-}
 
 function SoccerCrest({ logo, label }) {
   const [failed, setFailed] = useState(false);
@@ -52,21 +24,18 @@ function SoccerCrest({ logo, label }) {
 function useSoccerTeamCrests(rows, league, eventLogo) {
   const scope = wormTeamScope({ sport: 'soccer', league, eventLogo });
   const teams = rows.map(row => wormSoccerTeamProfile(row, scope.league));
-  const logos = useWormTeamDirectory(teams);
   return rows.map((row, index) => {
     const team = teams[index];
-    return { row, team, logo: wormSoccerCrest(row, team, logos, eventLogo) };
+    return { row, team, logo: wormSoccerCrest(row, team, {}, eventLogo) };
   });
 }
 
-export function WormTeamCrestLink({ team, logo, lang, withName = false }) {
+export function WormTeamCrest({ team, logo, withName = false }) {
   return (
-    <Link className={`worm-soccer-team-link${withName ? ' worm-soccer-team-link-named' : ''}`} to={teamProfilePath(team)}
-      onClick={event => event.stopPropagation()}
-      aria-label={lang === 'en' ? `Team profile · ${team.name}` : `Perfil del equipo · ${team.name}`}>
+    <span className={`worm-soccer-team-link${withName ? ' worm-soccer-team-link-named' : ''}`}>
       <SoccerCrest key={logo} logo={logo} label={team.name} />
       {withName && <span>{team.name}</span>}
-    </Link>
+    </span>
   );
 }
 
@@ -74,7 +43,6 @@ export function WormMarketTeams({ market, eventId, lang }) {
   const direct = wormTeamMatch(market);
   const { sport } = wormTeamScope(market);
   const needsSoccerFallback = direct.length === 0 && (!sport || sport === 'soccer');
-  const directory = useWormTeamDirectory(direct);
   const [detail, setDetail] = useState(null);
   useEffect(() => {
     if (!eventId || !needsSoccerFallback) return undefined;
@@ -91,13 +59,13 @@ export function WormMarketTeams({ market, eventId, lang }) {
   const backup = useSoccerTeamCrests(rows, fixture?.league || market?.league, fixture?.logo || market?.eventLogo)
     .filter(({ team, logo }) => team || logo);
   const teams = direct.length > 0 ? direct.map(team => ({ team, row: { marketId: team.slug },
-    logo: team.logoUrl || directory[`${team.sport}:${team.slug}`] })) : backup;
+    logo: team.logoUrl })) : backup;
   if (!teams.length) return null;
   return (
     <ul className="worm-soccer-market-teams" aria-label={lang === 'en' ? 'Match teams' : 'Equipos del partido'}>
       {teams.map(({ row, team, logo }) => (
         <li key={row.marketId}>
-          {team ? <WormTeamCrestLink team={team} logo={logo} lang={lang} withName /> : (
+          {team ? <WormTeamCrest team={team} logo={logo} withName /> : (
             <span className="worm-soccer-team-link worm-soccer-team-link-named">
               <SoccerCrest key={logo} logo={logo} /> <span>{row.title}</span>
             </span>
@@ -114,7 +82,7 @@ function WormSoccerMatchRow({ row, team, logo, lang, formatPrice, returnState, c
   const title = row.role === 'draw' ? (en ? 'Draw' : 'Empate') : team?.name || row.title;
   return (
     <li className="worm-soccer-row-layout" data-worm-event-market={row.marketId} data-match-outcome={row.role}>
-      {team ? <WormTeamCrestLink team={team} logo={logo} lang={lang} /> : <SoccerCrest key={logo} logo={logo} />}
+      {team ? <WormTeamCrest team={team} logo={logo} /> : <SoccerCrest key={logo} logo={logo} />}
       <div className="points-card-outcome worm-soccer-match-row">
         <div className="worm-soccer-row-market">
           <Link className="points-card-outcome-label" to={wormMarketPath(row.marketId)} state={returnState}>{title}</Link>

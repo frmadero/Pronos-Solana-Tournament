@@ -5,3 +5,4 @@ test-ledger/
 client/node_modules/
 rehearsal/.state/
 __pycache__/
+rehearsal/runs/devnet-catalog-excluded.json

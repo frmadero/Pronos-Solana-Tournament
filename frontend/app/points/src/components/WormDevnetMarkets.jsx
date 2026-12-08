@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { wormMarketPath } from '@app/lib/wormRoutes.js';
 import { formatAdminMarketDate } from '../lib/adminMarketFilters.js';
-import { getJson } from '../lib/pointsApi.js';
+import { solanaRequest } from '@app/lib/solanaApi.js';
 
 const INITIAL_LIMIT = 12;
 
@@ -14,7 +14,7 @@ export default function WormDevnetMarkets() {
 
   useEffect(() => {
     const controller = new AbortController();
-    getJson('/api/worm-solana-demo?view=markets', { signal: controller.signal })
+    solanaRequest('/solana/api/worm-solana-demo?view=markets', { signal: controller.signal })
       .then(body => {
         if (controller.signal.aborted) return;
         if (body.ok && Array.isArray(body.data?.markets)) setData(body.data);

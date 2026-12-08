@@ -18,7 +18,7 @@ async function main() {
   const { deployment } = state;
   if (state.scenario !== 'sol-50' || deployment?.programId !== PROGRAM_ID || deployment.cluster !== 'devnet'
     || !deployment.setupSignatures?.createMarket || deployment.fixtureDigest !== sha256Hex(fixture)) {
-    throw new Error('Finish setup for the existing SOL $50 Devnet deployment before exporting its Preview config');
+    throw new Error('Finish setup for the existing SOL $50 Devnet deployment before exporting its execution config');
   }
 
   const record = validateMarketRecord(state.record);

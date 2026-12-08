@@ -24,8 +24,6 @@ export default function Footer({ basePath = '' } = {}) {
 
       <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap', justifyContent: 'center' }}>
         <FooterLink href={`${basePath}/`}>{t('footer.home')}</FooterLink>
-        <FooterLink href={`${basePath}/privacy`}>{t('footer.privacy') || 'Privacidad'}</FooterLink>
-        <FooterLink href={`${basePath}/terms`}>{t('footer.terms') || 'Términos'}</FooterLink>
       </div>
       <address style={{ width: '100%', boxSizing: 'border-box', fontStyle: 'normal', border: '1px solid var(--border)', borderRadius: 12, padding: '16px 20px' }}>
         <div style={{ fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--text-primary)', marginBottom: 12 }}>{t('footer.contact')}</div>

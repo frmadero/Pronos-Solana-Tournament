@@ -1,38 +1,25 @@
 {
-  "name": "pronos-mvp",
+  "name": "pronos-solana-frontend",
   "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build:mvp": "vite build",
-    "build:points": "BUILD_TARGET=points vite build",
-    "build:solana": "BUILD_TARGET=solana vite build",
-    "build": "npm run build:mvp && npm run build:points && if [ \"$VERCEL_ENV\" = preview ] && [ \"$VERCEL_GIT_COMMIT_REF\" = worm-tournament ]; then npm run build:solana; fi",
+    "build": "vite build",
+    "build:solana": "vite build",
     "preview": "vite preview",
     "test:worm-solana-browser": "node tests/worm-solana-pilot.browser.mjs"
   },
   "dependencies": {
-    "@msgpack/msgpack": "3.1.3",
-    "@react-three/fiber": "^8.18.0",
-    "@safe-global/api-kit": "^4.1.0",
-    "@safe-global/protocol-kit": "^7.1.0",
-    "@sentry/react": "^10.47.0",
     "@solana/web3.js": "1.98.4",
     "@turnkey/core": "2.14.1",
     "@turnkey/crypto": "2.14.0",
     "@turnkey/sdk-browser": "^5.16.1",
     "bs58": "4.0.1",
     "buffer": "6.0.3",
-    "d3-geo": "^3.1.1",
-    "ethers": "^5.7.2",
     "lucide-react": "^0.577.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^6.26.1",
-    "three": "^0.184.0",
-    "three-globe": "^2.45.2",
-    "topojson-client": "^3.1.0",
-    "world-atlas": "^2.0.2"
+    "react-router-dom": "^6.26.1"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.1",

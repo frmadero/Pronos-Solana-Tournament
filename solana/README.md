@@ -33,7 +33,7 @@ on Solana Devnet**. The rehearsal replays reference prices and uses a simulated 
 ## Pinned versions
 
 Anchor 0.31.1 (`anchor-lang`, `anchor-spl`), `@solana/web3.js` 1.98.4, `@solana/spl-token` 0.4.14,
-Node 20 or later. Build with **Agave 4.4.2** (`cargo-build-sbf` 4.5.0, platform tools v1.57) and
+Node.js 22 or later. Build with **Agave 4.4.2** (`cargo-build-sbf` 4.5.0, platform tools v1.57) and
 `--arch v3`. Devnet runs Agave 4.5 and rejects sBPF v0–v2 programs ("Detected sbpf_version
 required by the executable which are not enabled"), including Solana Playground builds as of
 December 2026. The 2.x CLI's platform tools are also too old for this Cargo.lock. Anchor 0.32
@@ -46,13 +46,12 @@ was tried first; its CPI path cannot run in the native `solana-program-test` har
 | Program ID | `FRpkfFXXLHqiqX7gXjcUqbbnLFfVYkyjkTFy8ZaGJAAJ` |
 | Deploy signature | `2cYi9P2VtyS3EPGa2tuW2ZhtgneEbTEkFfmEEp2raDcBEGJrQGmmdtN3oVbfUM9zj5eKbuCqr9QZL4UC1wNmawXc` |
 | Upgrade authority | `GYi5xGC8WmRXjqKvBzgrwkgLyNrBADJfSsSAPobXoTSq` |
-| Built from | `b8b983ed` with only `declare_id` and `Anchor.toml` set to the program ID |
 
 ## Tests
 
 ```bash
-cd solana && cargo test -p pronos_tournament      # math unit tests + native program flow tests
-cd solana/client && npm ci && npm test             # quote math, encoding and layout vectors shared with Rust
+(cd solana && cargo test -p pronos_tournament)
+(cd solana/client && npm ci && npm test)
 ```
 
 The Rust flow test covers the two-wallet buy-to-claim loop, quote replay, missing co-signer,
@@ -117,6 +116,7 @@ With the authorized role key files in `PRONOS_REHEARSAL_DIR/keys`, run
 from `solana/client`.
 
 ```bash
+node bin/rehearsal.mjs keys --scenario sol-50
 node bin/rehearsal.mjs review --scenario sol-50 --reviewer "<reviewer>" --simulate-winner yes
 node bin/rehearsal.mjs run --scenario sol-50 --cutoff-minutes 5 --proof-file <proof.json>
 ```
@@ -135,6 +135,34 @@ that step after the fact. Retain the journal for recovery review.
 
 Run `npm run demo` from the repository root for the local browser walkthrough. See the
 [hackathon guide](../HACKATHON.md#try-the-standalone-demo) for the walkthrough steps.
+
+## Devnet operator app
+
+`npm run devnet` starts the Solana app on `127.0.0.1`. Pass `-- --port 0` to choose an available
+port. The operator app uses its own Solana wallet session and reads the frozen catalog by default.
+Sign in with an enrolled Turnkey account, then open `/solana/admin` to browse events and contracts,
+manage featured markets and inspect the Devnet catalog. The server verifies admin access separately
+from browser navigation. The offline demo uses a separate simulated session.
+
+For an authorized Devnet operator rehearsal, supply the following settings in the runner's environment.
+
+| Setting | Purpose |
+| --- | --- |
+| `SOLANA_SESSION_SECRET` | Dedicated random session signing secret of at least 32 characters. |
+| `WORM_TOURNAMENT_TURNKEY_TEST_ACCOUNTS` | JSON array of enrolled accounts, with `email`, `suborgId`, `solanaAddress`, `sessionProfileId`, `apiPublicKey`, `apiPrivateKey` and optional `username`. |
+| `WORM_TOURNAMENT_TURNKEY_ENROLLMENT_ENABLED` and `WORM_TOURNAMENT_TURNKEY_ENROLLMENT` | Optional one-time wallet approval. Enable with `true` and supply JSON with the dedicated `parentOrgId`, `profileId`, `apiPublicKey`, `apiPrivateKey`, `cookieKey` and an `accounts` array. Each approval account specifies `email`, `suborgId`, `walletId` and `ownerUserId`. Add the confirmed Solana address to the enrolled accounts used for sign-in. |
+| `SOLANA_ADMIN_EMAILS` | Comma-separated subset of enrolled operator emails. |
+| `SOLANA_CATALOG_DATABASE_URL` | Dedicated database for featured-market settings. Apply [`catalog-admin.sql`](catalog-admin.sql) first. |
+| `WORM_REDIS_REST_URL` and `WORM_REDIS_REST_TOKEN` | Optional shared catalog cache and provider request budget. The default cache namespace is `pronos-solana`. |
+| `WORM_SOLANA_DEMO_EXECUTION_ENABLED` | Set to `true` to enable the Devnet execution API. |
+| `WORM_SOLANA_DEMO_DEPLOYMENT` | Pinned deployment JSON. The CLI at `client/bin/preview-config.mjs` exports the rehearsal configuration and `client/bin/devnet-catalog.mjs manifest` can add the provisioned Devnet catalog. |
+| `WORM_SOLANA_DEMO_RPC_URL` and `WORM_SOLANA_DEMO_QUOTE_SECRET_KEY` | Devnet RPC and the dedicated quote-authority signer. The signer must match the pinned deployment. |
+| `WORM_SOLANA_DEMO_REDIS_REST_URL` and `WORM_SOLANA_DEMO_REDIS_REST_TOKEN` | Optional dedicated operation-store credentials. Required for execution if the catalog cache credentials are absent. |
+| `DYNEROX_API_KEY` | Optional Stage API key for non-executable funding estimates. |
+
+Store credentials outside version control. The bundled replay and provisioned account receipts are
+historical. A new execution rehearsal needs an approved open cycle, enrolled test wallets and test
+funds. The $50 contract is the sample trade in `npm run demo` and its Devnet receipts are historical. Run `npm run demo` to evaluate the browser walkthrough without operator credentials.
 
 ## Live-data pilot
 

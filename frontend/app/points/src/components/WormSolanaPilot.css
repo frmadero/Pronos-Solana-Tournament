@@ -174,7 +174,7 @@
   color: var(--green, #22c55e);
 }
 
-/* Buy panel and sheet matched to the pronos.io market page. */
+/* Market buy panel and sheet. */
 .worm-solana-demo .worm-pilot-heading {
   margin: 0 0 4px;
   color: var(--text-muted);

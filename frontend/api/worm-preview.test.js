@@ -6,7 +6,7 @@ import { WORM_SOLANA_DEMO } from '../shared/worm-solana-demo.js';
 const NOW = Date.UTC(2026, 10, 25);
 const PATH = '/api/worm-preview';
 const ID = '5N5PfUTFJJGT1YXJ6p5meUrcXFkRQaBdP1MoT7k36wx6';
-const ENABLED = { WORM_PREVIEW_ENABLED: 'true' };
+const ENABLED = { WORM_PREVIEW_ENABLED: 'true', WORM_TOURNAMENT_CATALOG_FROZEN: 'false' };
 
 async function request(handler, query, method = 'GET') {
   const res = {
@@ -27,7 +27,7 @@ test('the frozen tournament serves its Spanish catalog and rejects unlisted chil
   const foreign = { ...allowed, id: ID };
   const liveCalls = [];
   const handler = createWormPreviewHandler({
-    env: { ...ENABLED, VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_REF: 'worm-tournament', WORM_TOURNAMENT_CATALOG_FROZEN: 'true' },
+    env: { ...ENABLED, WORM_TOURNAMENT_CATALOG_FROZEN: 'true' },
     sharedStore: null,
     catalogSnapshot: { version: 'test-v1', markets: [allowed] },
     markets: () => assert.fail('Frozen lists must not discover upstream markets'),
@@ -51,15 +51,12 @@ test('the frozen tournament serves its Spanish catalog and rejects unlisted chil
   assert.deepEqual(liveCalls, [allowedId]);
 });
 
-test('the freeze flag leaves live discovery active outside the tournament Preview', async () => {
-  for (const [environment, branch] of [['preview', 'worm'], ['production', 'worm-tournament']]) {
-    const handler = createWormPreviewHandler({
-      env: { ...ENABLED, VERCEL_ENV: environment, VERCEL_GIT_COMMIT_REF: branch, WORM_TOURNAMENT_CATALOG_FROZEN: 'true' },
-      sharedStore: null,
-      markets: async () => ({ markets: [{ id: ID }] }),
-    });
-    assert.deepEqual((await request(handler, 'view=markets')).body.data.markets, [{ id: ID }]);
-  }
+test('operators can explicitly enable live discovery', async () => {
+  const handler = createWormPreviewHandler({
+    env: ENABLED, sharedStore: null,
+    markets: async () => ({ markets: [{ id: ID }] }),
+  });
+  assert.deepEqual((await request(handler, 'view=markets')).body.data.markets, [{ id: ID }]);
 });
 
 test('resolved Worm feed uses a dedicated read-only view with cursor and closed-state filters', async () => {
@@ -115,8 +112,7 @@ test('featured view hydrates exact event and market pins and filters closed cont
 test('the tournament preview labels the exact SOL child and retains every event option', async () => {
   const { eventId, marketId } = WORM_SOLANA_DEMO;
   const children = [{ id: ID, eventId, state: 'resolved' }, { id: marketId, eventId, state: 'open' }];
-  const tournamentEnv = { ...ENABLED, VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_REF: 'worm-tournament',
-    WORM_REDIS_NAMESPACE: 'pronos-worm-tournament', WORM_TOURNAMENT_FEATURED_EVENT_ID: eventId };
+  const tournamentEnv = { ...ENABLED, WORM_SOLANA_DEVNET_ENABLED: 'true' };
   const makeHandler = env => createWormPreviewHandler({ env, now: () => NOW,
     event: async () => ({ eventId, markets: children }),
     market: async ({ marketId: id }) => children.find(row => row.id === id),
@@ -127,7 +123,7 @@ test('the tournament preview labels the exact SOL child and retains every event 
   assert.deepEqual(event.solanaDemo, { marketId });
   assert.deepEqual((await request(handler, 'view=market&marketId=' + marketId)).body.data.solanaDemo, { marketId });
   assert.equal((await request(handler, 'view=market&marketId=' + ID)).body.data.solanaDemo, undefined);
-  for (const override of [{ VERCEL_GIT_COMMIT_REF: 'worm' }, { VERCEL_ENV: 'production' }]) {
+  for (const override of [{ WORM_SOLANA_DEVNET_ENABLED: 'false' }]) {
     const other = makeHandler({ ...tournamentEnv, ...override });
     assert.equal((await request(other, 'view=event&eventId=' + eventId)).body.data.solanaDemo, undefined);
     assert.equal((await request(other, 'view=market&marketId=' + marketId)).body.data.solanaDemo, undefined);
@@ -471,43 +467,6 @@ test('trade quotes use the directional MXN rate and fail closed on stale FX', as
   assert.equal((await request(staleHandler, `view=trade&marketId=${ID}&outcome=yes&side=buy&mxnAmount=100`)).body.error, 'stale_fx');
 });
 
-test('anonymous funding comparisons receive the direction and ticket with zero subsidy', async () => {
-  const handler = createWormPreviewHandler({
-    env: ENABLED,
-    funding: async ({ direction, mxnAmount, ...context }) => {
-      assert.equal(context.allowMeldQuote, false);
-      assert.equal(context.usdcAmount, undefined);
-      return { direction, mxnAmount };
-    },
-  });
-  for (const direction of ['deposit', 'cashout']) {
-    for (const mxnAmount of [100, 300, 1000]) {
-      const { code, body } = await request(handler, `view=funding&direction=${direction}&mxnAmount=${mxnAmount}`);
-      assert.equal(code, 200);
-      assert.deepEqual(body.data, { direction, mxnAmount });
-      assert.equal(body.policy.fundingEnabled, false);
-      assert.equal(body.policy.subsidizesFunding, false);
-    }
-  }
-});
-
-
-test('funding only enables credentialed Meld reads for a signed-in preview session', async () => {
-  const body = 'view=funding&direction=cashout&mxnAmount=300&usdcAmount=15.000001';
-  for (const [enabled, signedIn, expected] of [['false', true, false], ['true', false, false], ['true', true, true]]) {
-    const handler = createWormPreviewHandler({
-      env: { ...ENABLED, WORM_MELD_ENABLED: enabled },
-      session: () => signedIn ? { sub: 'test-suborg' } : null,
-      funding: async ({ allowMeldQuote, usdcAmount }) => ({ allowMeldQuote, usdcAmount }),
-    });
-    const result = await request(handler, body);
-    assert.equal(result.code, 200);
-    assert.equal(result.headers['Cache-Control'], 'no-store');
-    assert.equal(result.headers['Vercel-CDN-Cache-Control'], undefined);
-    assert.deepEqual(result.body.data, { allowMeldQuote: expected, usdcAmount: '15.000001' });
-  }
-});
-
 test('successful public catalog/detail/history reads are cacheable and failures are not', async () => {
   const sample = async () => ({ source: 'worm' });
   const handler = createWormPreviewHandler({ env: ENABLED, markets: sample, market: sample, history: sample, book: sample });
@@ -660,7 +619,7 @@ test('frozen soccer cards retain approved match results when Worm returns incomp
   const eventId = 'G4qq8uDwY1XRYGa3mAivk6fqY3mWvmZePtbNvABv9KDL';
   const query = `view=soccer_card&eventId=${eventId}`;
   const buildHandler = soccerCard => createWormPreviewHandler({
-    env: { ...ENABLED, VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_REF: 'worm-tournament', WORM_TOURNAMENT_CATALOG_FROZEN: 'true' },
+    env: { ...ENABLED, WORM_TOURNAMENT_CATALOG_FROZEN: 'true' },
     sharedStore: null, now: () => Date.UTC(2026, 11, 7, 22), soccerCard,
   });
   const available = buildHandler(async () => ({ eventId, outcomes: [] }));

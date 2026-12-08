@@ -1,9 +1,11 @@
 {
-  "name": "pronos-worm-solana-client",
+  "name": "pronos-solana-client",
   "private": true,
   "type": "module",
-  "description": "Devnet rehearsal client for the Pronos x Worm tournament program (test MXNP only)",
-  "engines": { "node": ">=20" },
+  "description": "Solana Devnet rehearsal client for the Pronos tournament program",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "test": "node --test src/*.test.js ../../frontend/api/_lib/worm-solana-quote.test.js",
     "rehearsal": "node bin/rehearsal.mjs"

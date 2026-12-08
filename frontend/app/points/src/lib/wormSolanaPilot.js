@@ -2,7 +2,7 @@ import { PublicKey, SystemProgram, Transaction, TransactionInstruction } from '@
 import bs58 from 'bs58';
 import { Buffer } from 'buffer';
 
-const ENDPOINT = '/api/worm-solana-demo';
+const ENDPOINT = '/solana/api/worm-solana-demo';
 const GENESIS = 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG';
 const PROGRAM = new PublicKey('FRpkfFXXLHqiqX7gXjcUqbbnLFfVYkyjkTFy8ZaGJAAJ');
 const TOKEN = new PublicKey('TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA');

@@ -1,11 +1,10 @@
 import { applyCors } from './_lib/cors.js';
-import { checkoutData } from './_lib/mxn-checkout-data.js';
+import { readMxnRate } from './_lib/mxn-checkout-data.js';
 import { checkoutError, FEE_CAP_BPS, FX_TTL_MS, TICKETS_MXN, units } from './_lib/mxn-checkout-quote.js';
 import {
   getWormBook, getWormEvent, getWormHistory, getWormMarket, getWormMarkets, getWormResolvedMarkets, getWormSoccerCard, getWormSportsEvent, getWormSportsEvents, getWormTradeEstimate, getWormWeatherEvent,
   getWormWeatherEvents, wormCatalogParameters,
 } from './_lib/worm-public.js';
-import { getWormFundingOptions } from './_lib/worm-funding.js';
 import { getWormSportsCatalog } from './_lib/worm-sports-catalog.js';
 import { createWormTranslator } from './_lib/worm-translation.js';
 import { WORM_HISTORY_RANGES } from '../shared/worm-history.js';
@@ -13,7 +12,6 @@ import { WORM_CARD_BOOK_BATCH_SIZE, WORM_MARKET_VOLUME_BATCH_SIZE } from '../sha
 import { createWormCardBooks } from './_lib/worm-card-books.js';
 import { createWormSnapshotService } from './_lib/worm-snapshot.js';
 import { createWormStreamService } from './_lib/worm-stream.js';
-import { readSession } from './_lib/session.js';
 import { createWormSharedStore } from './_lib/worm-shared-store.js';
 import { createWormBudgetFetch, createWormSharedReads, wormSharedStoreUnavailable } from './_lib/worm-shared-reads.js';
 import { getWormFeaturedFeed } from './_lib/worm-featured-feed.js';
@@ -52,7 +50,6 @@ const KEYS = {
   snapshot: ['view', 'marketId'],
   stream: ['view'],
   trade: ['view', 'marketId', 'outcome', 'side', 'mxnAmount'],
-  funding: ['view', 'direction', 'mxnAmount'],
 };
 const MARKET_ID = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const AMOUNTS = TICKETS_MXN.map(String);
@@ -113,7 +110,6 @@ function readQuery(req) {
   if (query.view === 'sports_events') {
     for (const key of ['limit', 'cursor', 'league', 'sort', 'resolutionAfter']) if (Object.hasOwn(query, key)) keys.push(key);
   }
-  if (query.view === 'funding' && Object.hasOwn(query, 'usdcAmount')) keys.push('usdcAmount');
   if (query.view === 'history' && Object.hasOwn(query, 'range')) keys.push('range');
   if (query.view === 'book' && Object.hasOwn(query, 'depth')) keys.push('depth');
   if (query.view === 'event_volumes' && Object.hasOwn(query, 'offset')) keys.push('offset');
@@ -123,7 +119,7 @@ function readQuery(req) {
     || keys.some(key => !Object.hasOwn(query, key) || typeof query[key] !== 'string')) {
     throw checkoutError('invalid_query');
   }
-  const { marketId, eventId, outcome, side, direction, mxnAmount, usdcAmount, lang, range, depth, live, only } = query;
+  const { marketId, eventId, outcome, side, mxnAmount, lang, range, depth, live, only } = query;
   if ((marketId != null && !MARKET_ID.test(marketId))
     || (eventId != null && !MARKET_ID.test(eventId))
     || (outcome != null && !['yes', 'no'].includes(outcome))
@@ -136,9 +132,7 @@ function readQuery(req) {
     || (query.resolutionAfter != null && !/^[1-9]\d{0,11}$/.test(query.resolutionAfter))
     || (live != null && live !== '1')
     || (only != null && only !== 'onair')
-    || (direction != null && !['deposit', 'cashout'].includes(direction))
-    || (mxnAmount != null && !AMOUNTS.includes(mxnAmount))
-    || (usdcAmount != null && (direction !== 'cashout' || !/^(?:0|[1-9]\d{0,3})(?:\.\d{1,6})?$/.test(usdcAmount) || Number(usdcAmount) <= 0))) {
+    || (mxnAmount != null && !AMOUNTS.includes(mxnAmount))) {
     throw checkoutError('invalid_query');
   }
   if (query.view === 'card_books' || query.view === 'market_volumes') {
@@ -208,7 +202,7 @@ export function createWormPreviewHandler({
   env = process.env,
   fetchImpl = globalThis.fetch,
   now = Date.now,
-  fx = checkoutData({ fetchImpl, now }).fx,
+  fx = () => readMxnRate(fetchImpl),
   localizeMarkets = createWormTranslator({ env, fetchImpl, now }),
   markets = getWormMarkets,
   resolvedMarkets = getWormResolvedMarkets,
@@ -223,16 +217,13 @@ export function createWormPreviewHandler({
   history = getWormHistory,
   book = getWormBook,
   trade = getWormTradeEstimate,
-  funding = getWormFundingOptions,
-  session = readSession,
   snapshot,
   stream,
   sharedStore,
   featuredPins,
   catalogSnapshot = tournamentSnapshot,
 } = {}) {
-  const freezeEnabled = env.VERCEL_ENV === 'preview' && env.VERCEL_GIT_COMMIT_REF === 'worm-tournament'
-    && env.WORM_TOURNAMENT_CATALOG_FROZEN === 'true';
+  const freezeEnabled = env.WORM_TOURNAMENT_CATALOG_FROZEN !== 'false';
   const localize = freezeEnabled ? createWormTranslator({
     env: {}, now, reviewedCopy: tournamentSpanish, referenceCopy: tournamentSpanishReference,
   }) : localizeMarkets;
@@ -288,8 +279,8 @@ export function createWormPreviewHandler({
     return loadSnapshot(args);
   }, now });
 
-  async function readView(query, req, res, catalog) {
-    const { view, marketId, marketIds, eventId, outcome, side, direction, mxnAmount, usdcAmount,
+  async function readView(query, catalog) {
+    const { view, marketId, marketIds, eventId, outcome, side, mxnAmount,
       cursor, limit, category, q, sort, sport, league, tag, group, geo, resolutionAfter, range, depth, live, only, offset } = query;
     if (catalog && FROZEN_LIST_VIEWS.includes(view)) return catalog.list(query);
     switch (view) {
@@ -362,9 +353,6 @@ export function createWormPreviewHandler({
         const estimate = await trade({ marketId, outcome, side, usdcAmount: conversion.usdcAmount, fetchImpl: pagesFetch });
         return tradePreview(estimate, conversion, Number(mxnAmount));
       }
-      case 'funding':
-        return funding({ direction, mxnAmount: Number(mxnAmount), usdcAmount, fetchImpl, env, now, fx,
-          allowMeldQuote: env.WORM_MELD_ENABLED === 'true' && Boolean(session(req, res)?.sub) });
     }
   }
   return async function handler(req, res) {
@@ -387,14 +375,14 @@ export function createWormPreviewHandler({
         || (query.eventId && !catalog.hasEvent(query.eventId)))) {
         return res.status(404).json({ ok: false, error: 'market_not_found' });
       }
-      if (requiresStore && !store && view !== 'funding') throw wormSharedStoreUnavailable();
+      if (requiresStore && !store) throw wormSharedStoreUnavailable();
       const demo = getWormTournamentFeature(env);
       const policy = sharedReadPolicy(query);
       const cacheKey = cacheKeyFor(query);
       const scopedKey = demo && view === 'featured' ? `${cacheKey}:tournament-feature:${demo.eventId}` : cacheKey;
       const result = readShared && policy
-        ? await readShared(scopedKey, () => readView(query, req, res, catalog), policy)
-        : { data: await readView(query, req, res, catalog) };
+        ? await readShared(scopedKey, () => readView(query, catalog), policy)
+        : { data: await readView(query, catalog) };
       let { data } = result;
       if (lang === 'es' && view === 'market') [data] = await localize([data], { detail: true });
       if (lang === 'es' && MARKET_LIST_VIEWS.includes(view) && Array.isArray(data.markets)) {

@@ -1,8 +1,11 @@
 {
   "name": "pronos-solana-tournament",
   "private": true,
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
-    "demo": "npm ci --prefix frontend/app --include=dev --no-audit --no-fund && node frontend/app/demo/run-judge-demo.mjs"
+    "demo": "npm ci --prefix frontend/app --include=dev --no-audit --no-fund && node frontend/app/demo/run-judge-demo.mjs",
+    "devnet": "npm ci --prefix frontend --no-audit --no-fund && npm ci --prefix frontend/app --include=dev --no-audit --no-fund && node frontend/app/demo/run-judge-demo.mjs --devnet"
   }
 }

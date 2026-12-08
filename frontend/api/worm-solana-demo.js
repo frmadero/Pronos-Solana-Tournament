@@ -1,6 +1,6 @@
 import { applyCors } from './_lib/cors.js';
 import { createDyneroxFundingQuote } from './_lib/dynerox-funding.js';
-import { requirePointsAdmin } from './_lib/points-admin.js';
+import { requireSolanaAdmin } from './_lib/solana-admin.js';
 import { readSession, WORM_TOURNAMENT_SESSION_AUDIENCE } from './_lib/session.js';
 import { resolveWormTournamentAccount } from './_lib/worm-tournament-turnkey-auth.js';
 import { isWormSolanaDemoEnabled } from '../shared/worm-solana-demo.js';
@@ -64,7 +64,8 @@ export function openCatalogMarkets(env, { catalog = devnetCatalog(), now = Date.
 function postInput(req) {
   const origin = req.headers?.origin;
   // The public path is reverse-proxied to the Preview host by Vercel.
-  if (origin && origin !== `https://${req.headers.host}` && origin !== 'https://pronos.io') {
+  const scheme = req.socket?.encrypted ? 'https' : 'http';
+  if (origin && origin !== `${scheme}://${req.headers.host}`) {
     throw demoError('cross_origin_state_change', 403);
   }
   if (!/^application\/json(?:\s*;|$)/i.test(req.headers?.['content-type'] ?? '')) throw demoError('invalid_request', 415);
@@ -84,7 +85,7 @@ export function createWormSolanaDemoHandler({ env = process.env, loadConfig = lo
   getSession = readSession, now = Date.now, dyneroxFetch = globalThis.fetch } = {}) {
   const localize = createWormTranslator({ env: {}, now, reviewedCopy: tournamentSpanish });
   const fundingQuote = createDyneroxFundingQuote({ env, now, fetchImpl: dyneroxFetch });
-  const frozenMarketIds = isWormSolanaDemoEnabled(env) && env.WORM_TOURNAMENT_CATALOG_FROZEN === 'true'
+  const frozenMarketIds = isWormSolanaDemoEnabled(env) && env.WORM_TOURNAMENT_CATALOG_FROZEN !== 'false'
     ? new Set(tournamentSnapshot.markets.map(market => market.id)) : null;
   return async function handler(req, res) {
     res.setHeader('Cache-Control', 'private, no-store');
@@ -100,7 +101,7 @@ export function createWormSolanaDemoHandler({ env = process.env, loadConfig = lo
     try {
       const input = req.method === 'GET' ? getInput(req) : postInput(req);
       if (input.view === 'markets') {
-        if (!requirePointsAdmin(req, res)) return;
+        if (!requireSolanaAdmin(req, res, env)) return;
         if (input.marketId) throw demoError('invalid_request');
         const catalog = openCatalogMarkets(env, { now: now(), marketIds: frozenMarketIds });
         const localizedMarkets = await localize(catalog.markets);
@@ -114,7 +115,7 @@ export function createWormSolanaDemoHandler({ env = process.env, loadConfig = lo
       let session = null;
       let account = null;
       if (input.view !== 'config' || input.wallet != null) {
-        session = getSession(req, res);
+        session = getSession(req, res, env);
         if (session?.aud !== WORM_TOURNAMENT_SESSION_AUDIENCE) throw demoError('not_authenticated', 401);
         account = resolveWormTournamentAccount(session.email, env).account;
         if (!account || account.suborgId !== session.sub) throw demoError('not_authenticated', 401);

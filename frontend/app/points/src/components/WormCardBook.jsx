@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useWormCardBook } from '../lib/useWormCardBook.js';
 import { wormOutcomeOptions, wormOutcomePath, wormTeamMatch, wormTeamScope } from '../lib/wormOutcomePreview.js';
 import { findWormTeamProfile } from '../lib/wormSoccerMatch.js';
-import { WormTeamCrestLink, useWormTeamDirectory } from './WormSoccerRows.jsx';
+import { WormTeamCrest } from './WormSoccerRows.jsx';
 import WormCardQuote from './WormCardQuote.jsx';
 import WormMarketVolume from './WormMarketVolume.jsx';
 import './WormCardBook.css';
@@ -20,7 +20,6 @@ export default function WormCardBook({ marketId, cardRef, lang, label, market, r
     if (sport) return findWormTeamProfile(sport, row.label, league);
     return fixture.find(team => findWormTeamProfile(team.sport, row.label, league)?.slug === team.slug);
   });
-  const directory = useWormTeamDirectory(teams);
 
   return (
     <div className="points-worm-card-book worm-outcome-preview" data-observed-at={book?.observedAt}>
@@ -40,7 +39,7 @@ export default function WormCardBook({ marketId, cardRef, lang, label, market, r
           </>;
           return (
             <li key={row.side} className="worm-book-preview-item" data-outcome={row.side}>
-              {linkOutcomes && !yesNo && team && <WormTeamCrestLink team={team} logo={team.logoUrl || directory[`${team.sport}:${team.slug}`]} lang={lang} />}
+              {linkOutcomes && !yesNo && team && <WormTeamCrest team={team} logo={team.logoUrl} />}
               {onOutcome ? <button type="button" className={className} data-worm-buy-outcome={row.side}
                 onClick={event => { event.stopPropagation(); onOutcome(row.side); }}>{contents}</button>
                 : linkOutcomes ? <Link className={className} to={wormOutcomePath(marketId, row.side)}
