@@ -1,7 +1,10 @@
 # Pronos × Worm on Solana Devnet
 
 Submission for the Solana **Perps & Prediction Markets** hackathon (build window December 1–8, 2026).
-The Solana Devnet work is on the `worm-tournament` branch.
+The submission is on `main`. Its history starts with the pre-hackathon Pronos app and groups the
+December 1–8 work into reviewable checkpoints. Each checkpoint records the original Pronos commit
+and date. The last source checkpoint is `6ab153aa00a76ab6f3c7fbb7559cdbb901c75539` on
+`worm-tournament`, including PR #35.
 
 ## In one paragraph
 
@@ -50,6 +53,17 @@ Worm order book (api.worm.wtf)          Pronos API                          Sola
 - **Next step: our own on-chain order book.** Mirroring gives deep, real prices from day one.
   When Pronos launches on Solana, matched user-to-user orders replace the vault as counterparty.
   Showing Devnet fills on the price chart is planned for the same release.
+
+## How to read the demo and the Devnet receipts
+
+The protected recording flow in `/solana` rehearses wallet approval, identity verification,
+Apple Pay funding, trading, portfolio, and SPEI withdrawal with simulated balances. Use synthetic
+identity data in rehearsal. An optional Dynerox Stage request supplies an FX estimate. The demo
+uses that estimate for display and simulates the transfer.
+
+The Devnet receipts below document a separate operator CLI run. The transactions settled on
+Devnet with test tokens, a synthetic replay quote, and a simulated market outcome. The browser
+recording is a walkthrough of the user experience.
 
 ## On-chain evidence (Solana Devnet)
 
@@ -144,7 +158,7 @@ A fresh hosted Turnkey buy and claim remains unverified.
 ## Limits, stated plainly
 
 - Devnet and test MXNP only. No real money moves and no orders reach Worm.
-- The on-ramp is a sandbox simulation. No payment provider is connected yet.
+- The on-ramp and off-ramp simulate money movement. Dynerox Stage is used for optional FX quotes.
 - The Pronos vault is the counterparty, so the program caps exposure per wallet and per side,
   and rejects any buy the vault could not pay in the worst case.
 - Catalog settlement remains experimental. It needs verified final Polymarket payouts, reliable
