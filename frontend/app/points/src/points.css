@@ -1,0 +1,2363 @@
+/* ============================================================
+   PRONOS — points-app-specific styles
+   Shares base/components/sections CSS with the MVP and landing.
+   This file only carries deltas unique to the points app.
+============================================================ */
+
+/* A single compact score replaces the generic live pill on visible cards. */
+.points-card-live-score {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  align-self: flex-start;
+  margin-left: auto;
+  padding: 3px 7px;
+  max-width: 112px;
+  border: 1px solid rgba(248, 113, 113, 0.22);
+  border-radius: 6px;
+  background: rgba(220, 38, 38, 0.07);
+  color: #f87171;
+  font-family: var(--font-mono);
+  line-height: 1.15;
+}
+.points-card-live-score-teams { display: flex; align-items: center; gap: 5px; font-size: 8px; }
+.points-card-live-score-teams strong { color: var(--text-primary); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.points-card-live-score-clock { max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 8px; }
+.points-card-live-score[data-completed="true"] { color: var(--text-muted); border-color: var(--border); background: var(--surface1); }
+
+/* Top banner for points-app: replaces MVP's USDC banner */
+.points-banner {
+  background: rgba(0, 232, 122, 0.08);
+  border-bottom: 1px solid rgba(0, 232, 122, 0.2);
+  text-align: center;
+  padding: 7px 16px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: var(--green);
+}
+.points-banner strong {
+  color: var(--green);
+  font-weight: 600;
+}
+
+/* Market rules */
+.points-market-rules {
+  margin: 0 0 var(--points-space-5);
+  padding: var(--points-space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--points-radius-md);
+  background: var(--surface1);
+}
+
+.points-market-rules h2 {
+  margin: 0 0 var(--points-space-4);
+  color: var(--text-primary);
+  font-size: var(--text-base);
+}
+
+.points-market-rules-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 116px), 1fr));
+  gap: var(--points-space-3);
+  margin: 0;
+}
+
+.points-market-rules-facts dt {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.points-market-rules-facts dd {
+  margin: var(--points-space-1) 0 0;
+  font-size: var(--text-sm);
+  color: var(--text-primary);
+}
+
+.points-market-rules-criteria {
+  margin: var(--points-space-4) 0 0;
+  padding-top: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.points-market-rules-criteria[data-expanded="false"] {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+.points-market-rules a,
+.points-market-rules-expand {
+  color: var(--green);
+}
+
+.points-market-rules-expand {
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 6px 0 0;
+}
+
+/* Compact competition table for sports market detail sidebars */
+.points-league-table-card {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface1);
+  overflow: hidden;
+}
+
+.points-league-table-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 16px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.points-league-table-kicker {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--orange);
+  margin-bottom: 7px;
+}
+
+.points-league-table-head h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 18px;
+  line-height: 1.08;
+  color: var(--text-primary);
+}
+
+.points-league-table-head > span {
+  flex: 0 0 auto;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  padding: 5px 7px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.points-league-table-empty {
+  padding: 18px 16px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.55;
+  color: var(--text-muted);
+}
+
+.points-league-table-toggle {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(78px, 1fr));
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.015);
+}
+
+.points-league-table-toggle button {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 7px 8px;
+  background: var(--surface2);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.points-league-table-toggle button:hover {
+  border-color: rgba(255, 85, 0, 0.42);
+  color: var(--text-primary);
+}
+
+.points-league-table-toggle button.active {
+  border-color: rgba(255, 85, 0, 0.68);
+  background: rgba(255, 85, 0, 0.12);
+  color: var(--orange);
+}
+
+.points-league-table-grid,
+.points-league-table-row {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 30px 34px 36px;
+  gap: 7px;
+  align-items: center;
+}
+
+.points-league-table-grid-head {
+  padding: 9px 12px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--border);
+}
+
+.points-league-table-rows {
+  max-height: 540px;
+  overflow-y: auto;
+}
+
+.points-league-table-row {
+  min-height: 42px;
+  padding: 8px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.055);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.points-league-table-row:last-child {
+  border-bottom: none;
+}
+
+.points-league-table-row.highlighted {
+  background: rgba(255, 85, 0, 0.12);
+  color: var(--text-primary);
+}
+
+.points-league-table-position {
+  color: var(--text-muted);
+}
+
+.points-league-table-team {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.points-league-table-team img {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  flex: 0 0 auto;
+}
+
+.points-league-table-team span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Points nav has more controls than the MVP header, so collapse earlier. */
+.points-nav {
+  gap: 18px;
+  overflow: visible;
+}
+
+.points-nav .nav-logo {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.points-nav .nav-logo .green-dot {
+  flex: 0 0 auto;
+}
+
+.points-nav .nav-links {
+  flex: 0 0 auto;
+}
+
+@media (max-width: 1360px) {
+  .points-nav {
+    padding: 0 32px;
+    gap: 12px;
+  }
+
+  .points-nav .points-nav-search {
+    max-width: 300px !important;
+    margin: 0 10px !important;
+  }
+
+  .points-nav .nav-links {
+    gap: 16px;
+  }
+
+  .points-nav .nav-links a {
+    font-size: 11px !important;
+  }
+}
+
+@media (max-width: 1180px) {
+  .points-nav .points-nav-search {
+    max-width: 280px !important;
+    margin: 0 10px !important;
+  }
+
+  .points-nav .nav-links {
+    display: none;
+  }
+}
+
+/* Nav CTA for logged-out users */
+.nav-signup-cta {
+  background: var(--green);
+  color: #000;
+  border: none;
+  border-radius: 10px;
+  padding: 10px 18px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: filter 0.15s;
+}
+.nav-signup-cta:hover {
+  filter: brightness(1.1);
+}
+
+/* Admin generated-market queue */
+.points-admin-pending-card {
+  background: var(--surface1);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  margin-bottom: 10px;
+  min-width: 0;
+  overflow: hidden;
+  padding: 16px 18px;
+}
+
+.points-admin-pending-review,
+.points-admin-pending-main {
+  min-width: 0;
+}
+
+.points-admin-pending-main {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.points-admin-pending-title {
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.28;
+  max-width: 900px;
+  overflow-wrap: anywhere;
+}
+
+.points-admin-pending-controls {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.points-admin-pending-toggles,
+.points-admin-pending-actions,
+.points-admin-pending-status-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.points-admin-pending-actions button,
+.points-admin-pending-status-actions button {
+  min-height: 34px;
+  min-width: 0;
+  white-space: normal;
+}
+
+.points-admin-pending-meta {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  line-height: 1.55;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.points-admin-pending-meta-top {
+  text-transform: uppercase;
+}
+
+.points-admin-edit-meta {
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text-muted);
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  gap: 4px;
+  letter-spacing: 0.04em;
+  line-height: 1.55;
+  margin: -8px 0 18px;
+  overflow-wrap: anywhere;
+  padding: 10px 12px;
+}
+
+.points-admin-market-card {
+  align-items: start;
+  background: var(--surface1);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: auto minmax(0, 1fr);
+  margin-bottom: 10px;
+  min-width: 0;
+  overflow: hidden;
+  padding: 14px 18px;
+}
+
+.points-admin-market-toggles,
+.points-admin-market-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.points-admin-market-toggles {
+  flex-wrap: nowrap;
+  padding-top: 2px;
+}
+
+.points-admin-market-main {
+  min-width: 0;
+}
+
+.points-admin-market-meta {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  line-height: 1.5;
+  margin-bottom: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.points-admin-market-title {
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.3;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.points-admin-market-actions {
+  border-top: 1px solid var(--border);
+  grid-column: 1 / -1;
+  justify-content: flex-start;
+  padding-top: 10px;
+}
+
+.points-admin-market-actions > div {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.points-admin-resolve-options {
+  display: flex;
+  flex: 1 1 360px;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.points-admin-resolve-options button {
+  max-width: 100%;
+  overflow-wrap: break-word;
+  text-align: left;
+}
+
+.points-admin-early-no {
+  margin-top: 10px;
+  min-width: 0;
+}
+
+.points-admin-early-no-title {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  margin-bottom: 6px;
+  text-transform: uppercase;
+}
+
+.points-admin-leg-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.points-admin-leg-option {
+  align-items: center;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text-secondary);
+  display: inline-flex;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  gap: 7px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 5px 6px 5px 8px;
+}
+
+.points-admin-leg-option.is-no {
+  background: rgba(239, 68, 68, 0.08);
+  border-color: rgba(239, 68, 68, 0.32);
+}
+
+.points-admin-leg-label {
+  max-width: 220px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.points-admin-leg-price {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.points-admin-leg-no {
+  background: rgba(239, 68, 68, 0.10);
+  border: 1px solid rgba(239, 68, 68, 0.36);
+  border-radius: 7px;
+  color: #f87171;
+  cursor: pointer;
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  padding: 4px 7px;
+  text-transform: uppercase;
+}
+
+.points-admin-leg-no:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.points-admin-market-actions button,
+.points-admin-market-actions select {
+  max-width: 100%;
+  min-height: 34px;
+  min-width: 0;
+  white-space: normal;
+}
+
+@media (max-width: 720px) {
+  .points-admin-pending-card {
+    border-radius: 12px;
+    padding: 16px;
+  }
+
+  .points-admin-pending-main {
+    gap: 12px;
+  }
+
+  .points-admin-pending-title {
+    font-size: 17px;
+    line-height: 1.25;
+    max-width: none;
+  }
+
+  .points-admin-pending-controls {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .points-admin-pending-toggles {
+    justify-content: flex-start;
+  }
+
+  .points-admin-pending-actions {
+    display: grid;
+    gap: 8px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .points-admin-pending-actions button,
+  .points-admin-pending-status-actions button {
+    line-height: 1.18;
+    padding: 10px 8px !important;
+    width: 100%;
+  }
+
+  .points-admin-pending-status-actions {
+    align-items: stretch;
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .points-admin-pending-meta {
+    display: none;
+  }
+
+  .points-admin-market-card {
+    align-items: stretch;
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+  }
+
+  .points-admin-market-main {
+    order: 1;
+  }
+
+  .points-admin-market-title {
+    font-size: 17px;
+    line-height: 1.25;
+  }
+
+  .points-admin-market-meta {
+    display: none;
+  }
+
+  .points-admin-market-toggles {
+    order: 2;
+  }
+
+  .points-admin-market-actions {
+    align-items: stretch;
+    display: grid;
+    gap: 8px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    order: 3;
+    width: 100%;
+  }
+
+  .points-admin-market-actions > div {
+    grid-column: 1 / -1;
+  }
+
+  .points-admin-market-actions button,
+  .points-admin-market-actions select {
+    line-height: 1.18;
+    padding: 10px 8px !important;
+    width: 100%;
+  }
+
+  .points-admin-market-actions .points-admin-resolve-options button {
+    min-height: 34px;
+    padding: 6px 8px !important;
+    width: auto;
+  }
+}
+
+/* RIS 26 live event page */
+.ris26-page {
+  min-height: 100svh;
+  color: #f7f3eb;
+  background:
+    linear-gradient(115deg, rgba(0, 232, 122, 0.12), transparent 32%),
+    linear-gradient(245deg, rgba(255, 85, 0, 0.17), transparent 38%),
+    linear-gradient(140deg, #050706 0%, #12100c 42%, #060606 100%);
+  overflow: hidden;
+}
+
+.ris26-page-screen {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: clamp(12px, 1.8vw, 22px);
+  padding: clamp(22px, 3vw, 48px);
+}
+
+.ris26-screen-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.ris26-brand {
+  color: #ff5500;
+  font-family: var(--font-display);
+  font-size: clamp(44px, 5vw, 88px);
+  line-height: 0.86;
+  letter-spacing: 0.02em;
+}
+
+.ris26-hero {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: clamp(12px, 1.5vw, 22px);
+  min-height: 0;
+}
+
+.ris26-stage-title {
+  text-align: center;
+}
+
+.ris26-stage-title h1 {
+  margin: 0;
+  max-width: 900px;
+  margin-inline: auto;
+  font-family: var(--font-display);
+  font-size: clamp(44px, 4.6vw, 82px);
+  line-height: 0.9;
+  letter-spacing: 0;
+  color: #fff8e9;
+  text-transform: uppercase;
+}
+
+.ris26-stage-title p {
+  max-width: 560px;
+  margin: 14px auto 0;
+  color: #00e87a;
+  font-family: var(--font-body);
+  font-size: clamp(18px, 1.6vw, 28px);
+  font-weight: 800;
+  line-height: 1.32;
+}
+
+.ris26-kicker,
+.ris26-form-kicker {
+  margin-bottom: 18px;
+  color: #00e87a;
+  font-family: var(--font-mono);
+  font-size: clamp(11px, 0.9vw, 14px);
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.ris26-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 30px;
+  padding: 10px 14px;
+  border: 1px solid rgba(0, 232, 122, 0.36);
+  border-radius: 999px;
+  background: rgba(0, 232, 122, 0.08);
+  color: #ceffe5;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ris26-live-pill span {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #00e87a;
+  box-shadow: 0 0 18px rgba(0, 232, 122, 0.8);
+}
+
+.ris26-live-pill.offline {
+  border-color: rgba(255, 166, 77, 0.45);
+  background: rgba(255, 166, 77, 0.1);
+  color: #ffd9ad;
+}
+
+.ris26-live-pill.offline span {
+  background: #ffa64d;
+  box-shadow: 0 0 18px rgba(255, 166, 77, 0.8);
+}
+
+.ris26-visual-area {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(210px, 15vw, 260px);
+  gap: clamp(12px, 1.5vw, 22px);
+  align-items: center;
+  min-height: 0;
+}
+
+.ris26-jar-panel {
+  min-height: min(49vh, 540px);
+  height: 100%;
+}
+
+.ris26-jar-scene {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 380px;
+  overflow: hidden;
+  border-radius: 8px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.04), transparent 34%),
+    linear-gradient(140deg, rgba(0, 0, 0, 0.16), rgba(0, 0, 0, 0.36));
+}
+
+.ris26-stats-panel {
+  display: grid;
+  gap: 14px;
+}
+
+.ris26-stats-strip {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.ris26-stats-strip .ris26-metric {
+  padding: 0 14px;
+  border: 0;
+  border-left: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.ris26-stats-strip .ris26-metric:first-child {
+  border-left: 0;
+}
+
+.ris26-stats-strip .ris26-metric strong {
+  font-size: clamp(26px, 2.8vw, 44px);
+}
+
+.ris26-metric {
+  min-width: 0;
+  padding: 18px 18px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.34);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.ris26-metric-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ris26-metric span,
+.ris26-metric small {
+  display: block;
+  color: rgba(247, 243, 235, 0.56);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.ris26-metric strong {
+  display: block;
+  margin-top: 7px;
+  color: #fff8e9;
+  font-family: var(--font-display);
+  font-size: clamp(34px, 4vw, 64px);
+  line-height: 0.95;
+  letter-spacing: 0;
+}
+
+.ris26-metric small {
+  margin-top: 7px;
+  color: rgba(0, 232, 122, 0.72);
+}
+
+.ris26-metric-top button {
+  flex: 0 0 auto;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(247, 243, 235, 0.72);
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  padding: 7px 8px;
+  text-transform: uppercase;
+}
+
+.ris26-metric-top button:hover {
+  border-color: rgba(0, 232, 122, 0.55);
+  color: #00e87a;
+}
+
+.ris26-metric.is-hidden strong {
+  color: rgba(247, 243, 235, 0.44);
+  font-family: var(--font-mono);
+  font-size: clamp(18px, 1.35vw, 26px);
+  letter-spacing: 0.08em;
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+
+.ris26-screen-bottom {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+}
+
+.ris26-chart-panel,
+.ris26-qr-card,
+.ris26-form,
+.ris26-phone-results {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.45);
+  box-shadow: 0 20px 70px rgba(0, 0, 0, 0.32);
+}
+
+.ris26-chart-panel {
+  padding: 16px 18px;
+  min-width: 0;
+}
+
+.ris26-explainer {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 14px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  align-items: start;
+}
+
+.ris26-explainer strong {
+  color: #ff5500;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.ris26-explainer span {
+  color: rgba(247, 243, 235, 0.68);
+  font-family: var(--font-body);
+  font-size: clamp(13px, 1vw, 16px);
+  line-height: 1.35;
+}
+
+.ris26-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 14px;
+  color: rgba(247, 243, 235, 0.56);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ris26-section-head strong {
+  color: #00e87a;
+}
+
+.ris26-price-board {
+  display: grid;
+  gap: 10px;
+}
+
+.ris26-bar-chart {
+  display: flex;
+  align-items: stretch;
+  gap: clamp(8px, 1.15vw, 16px);
+  height: clamp(150px, 19vh, 225px);
+  min-width: 0;
+}
+
+.ris26-bar-column {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  gap: 7px;
+  flex: 1 1 0;
+  min-width: 0;
+  text-align: center;
+}
+
+.ris26-bar-track {
+  display: flex;
+  align-items: flex-end;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px 8px 3px 3px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.ris26-bar-fill {
+  width: 100%;
+  min-height: 8px;
+  border-radius: 7px 7px 2px 2px;
+  background: linear-gradient(180deg, #fff0b3 0%, #00e87a 54%, #ff5500 100%);
+  box-shadow: 0 0 28px rgba(0, 232, 122, 0.2);
+  transition: height 0.55s ease;
+}
+
+.ris26-bar-column strong {
+  overflow: hidden;
+  color: #fff8e9;
+  font-family: var(--font-display);
+  font-size: clamp(22px, 2.2vw, 36px);
+  line-height: 0.96;
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ris26-bar-column span {
+  color: rgba(247, 243, 235, 0.58);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.ris26-price-row {
+  display: grid;
+  grid-template-columns: minmax(58px, 0.24fr) minmax(120px, 1fr) 112px;
+  gap: 12px;
+  align-items: center;
+  min-height: 34px;
+}
+
+.ris26-price-answer {
+  color: #fff8e9;
+  font-family: var(--font-display);
+  font-size: clamp(24px, 2.4vw, 38px);
+  line-height: 0.95;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.ris26-price-track {
+  height: 20px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.ris26-price-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #00e87a, #fff0b3 54%, #ff5500);
+  box-shadow: 0 0 24px rgba(0, 232, 122, 0.24);
+  transition: width 0.55s ease;
+}
+
+.ris26-price-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 8px;
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+.ris26-price-meta strong {
+  color: #fff8e9;
+  font-size: 16px;
+}
+
+.ris26-price-meta span {
+  color: rgba(247, 243, 235, 0.5);
+  font-size: 11px;
+}
+
+.ris26-price-meta span.up {
+  color: #00e87a;
+}
+
+.ris26-price-meta span.down {
+  color: #ff9a5f;
+}
+
+.ris26-empty-board {
+  display: grid;
+  min-height: 100px;
+  place-items: center;
+  color: rgba(247, 243, 235, 0.58);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.ris26-empty-chart {
+  min-height: clamp(150px, 19vh, 225px);
+}
+
+.ris26-qr-card {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  gap: 0;
+  padding: 14px 10px 12px;
+  color: #fff8e9;
+  text-align: center;
+  text-decoration: none;
+}
+
+.ris26-qr-card-stage {
+  align-self: center;
+  justify-self: center;
+  width: min(100%, 250px);
+  aspect-ratio: 1;
+}
+
+.ris26-qr-inner {
+  display: grid;
+  place-items: center;
+  gap: 7px;
+  width: 100%;
+}
+
+.ris26-qr-card img {
+  width: clamp(134px, 11vw, 164px);
+  height: clamp(134px, 11vw, 164px);
+  border: 8px solid #fff;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.ris26-qr-card span,
+.ris26-qr-card strong,
+.ris26-pronos-link,
+.ris26-secondary-button,
+.ris26-form button,
+.ris26-reveal-button,
+.ris26-modal form button {
+  font-family: var(--font-mono);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ris26-qr-card span {
+  color: #00e87a;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  transform: translateX(-5px);
+}
+
+.ris26-qr-card strong {
+  color: rgba(247, 243, 235, 0.76);
+  font-size: 9px;
+  letter-spacing: 0.05em;
+  transform: translateX(-5px);
+}
+
+.ris26-page-phone {
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  overflow-y: auto;
+}
+
+.ris26-form,
+.ris26-phone-results {
+  box-sizing: border-box;
+  position: relative;
+  width: min(100%, 440px);
+  padding: 24px;
+}
+
+.ris26-form h1 {
+  margin: 0 0 24px;
+  color: #fff8e9;
+  font-family: var(--font-display);
+  font-size: 48px;
+  line-height: 0.94;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.ris26-form label {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.ris26-form label span {
+  color: rgba(247, 243, 235, 0.64);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ris26-form input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 52px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.07);
+  color: #fff8e9;
+  font-family: var(--font-body);
+  font-size: 18px;
+  outline: none;
+  padding: 0 14px;
+}
+
+.ris26-form input:focus {
+  border-color: rgba(0, 232, 122, 0.7);
+  box-shadow: 0 0 0 3px rgba(0, 232, 122, 0.12);
+}
+
+.ris26-form-error {
+  margin: 8px 0 12px;
+  color: #ffb28a;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.ris26-form button,
+.ris26-secondary-button,
+.ris26-pronos-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 48px;
+  border-radius: 8px;
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.ris26-form button {
+  border: none;
+  background: #00e87a;
+  color: #021006;
+  cursor: pointer;
+}
+
+.ris26-form button:disabled {
+  cursor: wait;
+  opacity: 0.68;
+}
+
+.ris26-form p {
+  margin: 14px 0 0;
+  color: rgba(247, 243, 235, 0.5);
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.ris26-submitted {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 18px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.ris26-phone-question {
+  margin-bottom: 18px;
+  color: rgba(247, 243, 235, 0.72);
+  font-family: var(--font-body);
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.ris26-submitted span {
+  color: #00e87a;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.ris26-submitted strong {
+  color: #fff8e9;
+  font-family: var(--font-display);
+  font-size: 74px;
+  line-height: 0.9;
+  letter-spacing: 0;
+}
+
+.ris26-phone-thanks .ris26-submitted {
+  border-bottom: 0;
+  margin-bottom: 20px;
+  padding-bottom: 0;
+  text-align: center;
+}
+
+.ris26-phone-thanks h1 {
+  margin: 0;
+  color: #fff8e9;
+  font-family: var(--font-display);
+  font-size: clamp(44px, 14vw, 66px);
+  line-height: 0.92;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.ris26-phone-average-card {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 16px;
+  padding: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  text-align: center;
+}
+
+.ris26-phone-average-card span,
+.ris26-phone-average-card small,
+.ris26-phone-explainer strong {
+  font-family: var(--font-mono);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ris26-phone-average-card span {
+  color: rgba(247, 243, 235, 0.62);
+  font-size: 11px;
+}
+
+.ris26-phone-average-card strong {
+  color: #00e87a;
+  font-family: var(--font-display);
+  font-size: clamp(58px, 18vw, 84px);
+  line-height: 0.88;
+  letter-spacing: 0;
+}
+
+.ris26-phone-average-card small {
+  color: rgba(247, 243, 235, 0.48);
+  font-size: 10px;
+}
+
+.ris26-phone-explainer {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 16px;
+  color: rgba(247, 243, 235, 0.68);
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.42;
+}
+
+.ris26-phone-explainer strong {
+  color: #fff8e9;
+  font-size: 11px;
+}
+
+.ris26-phone-explainer span {
+  display: block;
+}
+
+.ris26-phone-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.ris26-page-phone .ris26-metric {
+  padding: 13px;
+}
+
+.ris26-page-phone .ris26-metric strong {
+  font-size: 34px;
+}
+
+.ris26-page-phone .ris26-price-row {
+  grid-template-columns: 58px minmax(0, 1fr) 80px;
+  gap: 8px;
+}
+
+.ris26-page-phone .ris26-price-answer {
+  font-size: 25px;
+}
+
+.ris26-page-phone .ris26-price-meta strong {
+  font-size: 13px;
+}
+
+.ris26-page-phone .ris26-price-meta span {
+  display: none;
+}
+
+.ris26-secondary-button {
+  margin-top: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.07);
+  color: rgba(247, 243, 235, 0.78);
+  cursor: pointer;
+}
+
+.ris26-pronos-link {
+  margin-top: 10px;
+  background: #ff5500;
+  color: #fff8e9;
+}
+
+.ris26-create-account-link {
+  display: block;
+  margin-top: 12px;
+  color: #00e87a;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  line-height: 1.3;
+  text-align: center;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.ris26-create-account-link:hover,
+.ris26-create-account-link:focus-visible {
+  text-decoration: underline;
+}
+
+.ris26-operator-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 14px;
+}
+
+.ris26-reveal-button {
+  min-height: 38px;
+  border: 0;
+  border-radius: 8px;
+  background: #00e87a;
+  color: #021006;
+  cursor: pointer;
+  font-size: 11px;
+  padding: 0 16px;
+}
+
+.ris26-modal-backdrop {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.68);
+}
+
+.ris26-modal {
+  box-sizing: border-box;
+  position: relative;
+  width: min(100%, 460px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  background:
+    linear-gradient(145deg, rgba(0, 232, 122, 0.1), transparent 36%),
+    #090806;
+  box-shadow: 0 28px 90px rgba(0, 0, 0, 0.52);
+  color: #f7f3eb;
+  padding: 28px;
+}
+
+.ris26-modal form {
+  display: grid;
+  gap: 12px;
+}
+
+.ris26-modal-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(247, 243, 235, 0.76);
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 900;
+  padding: 7px 9px;
+  text-transform: uppercase;
+}
+
+.ris26-modal-kicker {
+  display: block;
+  color: #00e87a;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  margin-bottom: 12px;
+  text-transform: uppercase;
+}
+
+.ris26-modal h2 {
+  margin: 0;
+  color: #fff8e9;
+  font-family: var(--font-display);
+  font-size: clamp(42px, 5vw, 70px);
+  line-height: 0.9;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.ris26-modal p {
+  margin: 14px 0 0;
+  color: rgba(247, 243, 235, 0.68);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.38;
+}
+
+.ris26-modal input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff8e9;
+  font-family: var(--font-body);
+  font-size: 18px;
+  outline: none;
+  padding: 0 14px;
+}
+
+.ris26-modal form button {
+  min-height: 48px;
+  border: 0;
+  border-radius: 8px;
+  background: #00e87a;
+  color: #021006;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+@media (max-width: 980px) {
+  .ris26-page-screen {
+    overflow-y: auto;
+  }
+
+  .ris26-visual-area {
+    grid-template-columns: 1fr;
+  }
+
+  .ris26-hero {
+    grid-template-rows: auto auto auto;
+  }
+
+  .ris26-screen-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .ris26-jar-panel {
+    min-height: 360px;
+  }
+
+  .ris26-explainer {
+    grid-template-columns: 1fr;
+  }
+
+  .ris26-stats-panel {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .ris26-stats-strip .ris26-metric:nth-child(odd) {
+    border-left: 0;
+  }
+
+  .ris26-qr-card {
+    width: min(100%, 360px);
+    justify-self: center;
+  }
+}
+
+@media (max-width: 560px) {
+  .ris26-page-phone {
+    display: block;
+    padding: 14px;
+  }
+
+  .ris26-form,
+  .ris26-phone-results {
+    width: 100%;
+    padding: 20px;
+  }
+
+  .ris26-form h1 {
+    font-size: 40px;
+  }
+
+  .ris26-bar-chart {
+    gap: 7px;
+    height: 180px;
+  }
+
+  .ris26-bar-column strong {
+    font-size: 22px;
+  }
+
+  .ris26-stats-strip {
+    grid-template-columns: 1fr;
+  }
+
+  .ris26-stats-strip .ris26-metric {
+    border-left: 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    padding: 12px 0 0;
+  }
+
+  .ris26-stats-strip .ris26-metric:first-child {
+    border-top: 0;
+  }
+
+  .ris26-phone-stats {
+    grid-template-columns: 1fr;
+  }
+}
+
+.points-nav-link-alert {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.points-nav-alert-badge,
+.points-mobile-menu-badge {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 232, 122, 0.12);
+  border: 1px solid rgba(0, 232, 122, 0.45);
+  color: var(--green);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 768px) {
+  .points-nav {
+    padding: 0 16px;
+    height: 56px;
+    gap: 8px;
+  }
+
+  .points-nav .nav-logo {
+    font-size: 22px;
+  }
+
+  .points-nav .points-nav-search {
+    flex: 1 1 130px !important;
+    max-width: 190px !important;
+    margin: 0 4px !important;
+  }
+
+  .points-nav .points-nav-search input {
+    height: 34px;
+    padding-top: 7px !important;
+    padding-bottom: 7px !important;
+    font-size: 11px !important;
+  }
+
+  .points-nav .points-nav-search > span {
+    top: 10px !important;
+  }
+}
+
+/* LIVE badge pulse — used on market cards + detail page while a
+   sports event is in progress (start_time has passed, end_time hasn't). */
+@keyframes pronos-live-pulse {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.55; }
+}
+
+/* Buy drawer slide-in from the right. Triggered when the user taps
+   an outcome pill on a market card — the drawer mounts with this
+   animation so it doesn't pop in abruptly. */
+@keyframes points-drawer-slide-in {
+  from { transform: translateX(100%); }
+  to   { transform: translateX(0); }
+}
+
+@keyframes points-skeleton-pulse {
+  0% { background-position: 0% 50%; opacity: 0.62; }
+  50% { background-position: 100% 50%; opacity: 1; }
+  100% { background-position: 0% 50%; opacity: 0.62; }
+}
+
+.points-skeleton-block {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.045), rgba(255, 90, 31, 0.12), rgba(255, 255, 255, 0.045));
+  background-size: 220% 100%;
+  animation: points-skeleton-pulse 1.6s ease-in-out infinite;
+}
+
+.points-market-card-skeleton,
+.points-position-skeleton,
+.points-history-skeleton {
+  background: var(--surface1);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.points-market-card-skeleton {
+  min-height: 238px;
+  padding: 22px;
+}
+
+.points-market-card-skeleton-top,
+.points-skeleton-row,
+.points-position-skeleton-grid {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.points-market-card-skeleton-top {
+  justify-content: space-between;
+}
+
+.points-skeleton-list {
+  display: grid;
+  gap: 12px;
+}
+
+.points-skeleton-row {
+  padding: 11px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.points-position-skeleton,
+.points-history-skeleton {
+  padding: 18px;
+}
+
+.points-position-skeleton-grid {
+  margin-top: 18px;
+  margin-bottom: 18px;
+}
+
+.points-position-skeleton-grid > .points-skeleton-block {
+  flex: 1;
+}
+
+.points-history-skeleton {
+  display: grid;
+  gap: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .points-skeleton-block {
+    animation: none;
+  }
+}
+
+/* World Cup group selector — exactly 4 columns × 3 rows on desktop
+   (12 groups = A..L), stepping down to 2 cols on tablet and 1 col
+   on narrow phones so long team names don't overflow. Lives in a
+   class rather than inline styles because inline can't do
+   media queries. */
+.wc-group-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 880px) {
+  .wc-group-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 460px) {
+  .wc-group-grid { grid-template-columns: 1fr; }
+}
+
+.wc-stage-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.wc-final-stage-layout {
+  display: grid;
+  gap: 12px;
+  max-width: 780px;
+  margin: 0 auto;
+}
+.wc-final-stage-layout .wc-knockout-card.is-compact {
+  max-width: 560px;
+  margin: 0 auto;
+  opacity: 0.92;
+}
+@media (max-width: 920px) {
+  .wc-stage-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 720px) {
+  .wc-final-matchup-strip {
+    grid-template-columns: 1fr !important;
+  }
+  .wc-third-place-strip {
+    align-items: flex-start !important;
+    flex-direction: column;
+  }
+}
+
+/* World Cup bracket tree. Each round is a flex column, every
+   column sharing the same container height (`--bracket-h`).
+   `justify-content: space-around` then places 16 / 8 / 4 / 2 / 1
+   slot(s) equidistantly, so R16 slots land at the vertical midpoint
+   of their two parent R32 slots — and so on up to the Final, which
+   centers at half the height. That's what makes the tree
+   symmetrical without hand-tuned gaps. */
+.wc-bracket {
+  --bracket-h: 820px;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(160px, 1fr));
+  gap: 16px;
+  overflow-x: auto;
+  padding-bottom: 10px;
+  width: 100%;
+  -webkit-overflow-scrolling: touch;
+}
+.wc-bracket-col {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  min-height: var(--bracket-h);
+}
+.wc-bracket-col-medal {
+  justify-content: center;
+  gap: 48px;
+}
+.wc-bracket-col-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  text-align: center;
+  margin-bottom: 10px;
+}
+.wc-bracket-slot {
+  background: var(--surface1);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+  text-align: center;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 2px;
+}
+.wc-bracket-slot-small {
+  min-height: 32px;
+  padding: 6px 8px;
+  font-size: 9px;
+  opacity: 0.82;
+}
+.wc-bracket-third-place {
+  display: grid;
+  gap: 6px;
+  transform: translateY(76px);
+}
+.wc-bracket-third-label {
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.12em;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  text-align: center;
+}
+/* Shorter bracket container on small screens so the final stages
+   don't have ludicrous vertical padding when a phone can only show
+   two columns at a time (the user will scroll horizontally anyway). */
+@media (max-width: 880px) {
+  .wc-bracket {
+    --bracket-h: 620px;
+    grid-template-columns: repeat(5, minmax(170px, 170px));
+  }
+}
+
+@media (max-width: 720px) {
+  .wc-bracket {
+    --bracket-h: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    overflow-x: visible;
+    padding-bottom: 0;
+  }
+  .wc-bracket-col {
+    min-height: auto;
+    justify-content: flex-start;
+    gap: 10px;
+  }
+  .wc-bracket-col-medal {
+    gap: 10px;
+  }
+  .wc-bracket-third-place {
+    transform: none;
+  }
+  .wc-bracket-third-label {
+    text-align: left;
+  }
+  .wc-group-team-row {
+    align-items: flex-start !important;
+    gap: 7px !important;
+  }
+  .wc-group-team-row > span:not(.wc-group-form-pill) {
+    white-space: normal !important;
+    line-height: 1.25;
+  }
+  .wc-group-form-pill {
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+  .wc-match-row {
+    grid-template-columns: 1fr !important;
+    align-items: stretch !important;
+    gap: 12px !important;
+  }
+  .wc-match-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .wc-match-teams span {
+    white-space: normal !important;
+    line-height: 1.25;
+  }
+  .wc-match-actions {
+    justify-content: flex-start !important;
+  }
+  .wc-match-odd-btn {
+    max-width: 100%;
+    white-space: normal;
+    line-height: 1.25;
+    text-align: left;
+  }
+  .wc-match-status-pill {
+    max-width: 100%;
+    white-space: normal;
+    line-height: 1.35;
+    border-radius: 10px !important;
+  }
+  .wc-bracket-col-label {
+    position: static;
+    text-align: left;
+    margin: 0 0 8px;
+    padding: 0;
+  }
+  .wc-bracket-slot {
+    align-items: flex-start;
+    justify-content: flex-start;
+    min-height: auto;
+    padding: 12px 14px;
+    text-align: left;
+    width: 100%;
+    font-size: 11px;
+    line-height: 1.3;
+  }
+}
+
+/* Points portfolio */
+.points-portfolio-page {
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: clamp(24px, 5vw, 60px) clamp(14px, 4vw, 24px);
+}
+.points-portfolio-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 28px;
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.points-portfolio-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 36px;
+  align-items: start;
+}
+.points-portfolio-main {
+  min-width: 0;
+}
+.points-portfolio-sidebar {
+  position: sticky;
+  top: 80px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.points-portfolio-stats,
+.points-history-summary-grid {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 32px;
+}
+.points-portfolio-stats {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.points-history-summary-grid {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.points-portfolio-stat-card,
+.points-history-summary-card {
+  background: var(--surface1);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 20px;
+  text-align: center;
+  min-width: 0;
+}
+.points-history-summary-card {
+  border-radius: 10px;
+  padding: 12px 10px;
+}
+.points-portfolio-stat-value {
+  font-family: var(--font-display);
+  font-size: 26px;
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+}
+.points-sidebar-card,
+.points-daily-claim-card {
+  background: var(--surface1);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 18px 20px;
+  min-width: 0;
+}
+.points-daily-claim-card {
+  background: rgba(0,232,122,0.05);
+  border-color: rgba(0,232,122,0.28);
+}
+.points-daily-claim-copy {
+  font-family: var(--font-body);
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+  margin: 0 0 12px;
+}
+.points-position-card {
+  background: var(--surface1);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.points-position-metrics {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+}
+.points-position-actions {
+  display: flex;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.points-win-share-button {
+  border: 1px solid rgba(255, 90, 20, 0.38);
+  background: rgba(255, 90, 20, 0.09);
+  color: var(--orange);
+  border-radius: 999px;
+  padding: 8px 12px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.points-win-share-button:hover,
+.points-win-share-button:focus-visible {
+  background: rgba(255, 90, 20, 0.16);
+  border-color: rgba(255, 90, 20, 0.62);
+  color: var(--text-primary);
+}
+.points-win-share-button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+.points-history-row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.points-portfolio-market-link {
+  color: var(--text-primary);
+  text-decoration: none;
+  font-weight: 700;
+  transition: color 0.14s ease;
+}
+.points-portfolio-market-link:hover,
+.points-portfolio-market-link:focus-visible {
+  color: var(--green);
+}
+.points-portfolio-market-action {
+  color: var(--green);
+  text-decoration: none;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.points-portfolio-market-action:hover,
+.points-portfolio-market-action:focus-visible {
+  color: var(--text-primary);
+}
+.points-history-total-card {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 20px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+@media (max-width: 980px) {
+  .points-portfolio-layout {
+    grid-template-columns: 1fr;
+    gap: 26px;
+  }
+  .points-portfolio-sidebar {
+    position: static;
+  }
+}
+
+@media (max-width: 720px) {
+  .points-portfolio-page {
+    padding: 28px 14px 48px;
+  }
+  .points-portfolio-tabs {
+    margin-bottom: 22px;
+  }
+  .points-portfolio-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 22px;
+  }
+  .points-history-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .points-portfolio-stat-card,
+  .points-sidebar-card,
+  .points-daily-claim-card {
+    padding: 14px 16px;
+  }
+  .points-portfolio-stat-value {
+    font-size: 22px;
+  }
+  .points-position-card {
+    padding: 16px;
+  }
+  .points-position-metrics {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .points-position-actions {
+    flex-direction: column;
+  }
+  .points-position-actions .btn-primary,
+  .points-position-actions .btn-ghost,
+  .points-position-actions button {
+    width: 100%;
+  }
+  .points-history-row-actions {
+    align-items: flex-end;
+    flex-direction: column;
+  }
+  .points-history-total-card {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 16px;
+  }
+}
+
+@media (max-width: 430px) {
+  .points-portfolio-stats,
+  .points-history-summary-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ── "Más activos" carousel ──
+   Rows in the live trade tape fade up as the panel fills. The stagger
+   comes from an inline animation-delay so the list reads top-down like a
+   printing ticker. Honors reduced-motion below. */
+@keyframes points-tape-in {
+  from { opacity: 0; transform: translateY(-6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.points-tape-row {
+  opacity: 0;
+  animation: points-tape-in 0.32s ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .points-tape-row {
+    opacity: 1;
+    animation: none;
+  }
+}
+
+.points-market-exports {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--points-space-2);
+}
+
+.points-market-exports button {
+  min-height: 36px;
+  padding: var(--points-space-1) var(--points-space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--points-radius-pill);
+  background: var(--points-control);
+  color: var(--points-caption);
+  font: var(--text-xs) var(--font-body);
+  cursor: pointer;
+}
+
+.points-market-exports button:not(:disabled):hover {
+  border-color: var(--orange);
+  color: var(--text-primary);
+}
+
+.points-market-exports button:disabled {
+  color: var(--text-muted);
+  cursor: default;
+}
+
+/* Detail buy controls sit above the mobile navigation when it is present. */
+.points-mobile-buy-bar,
+.points-mobile-buy-clearance {
+  --points-mobile-buy-height: calc(44px + 2 * var(--points-space-2) + 1px);
+  --points-mobile-buy-safe-area: max(0px, calc(env(safe-area-inset-bottom, 0px) - var(--points-bottom-nav-height, 0px)));
+  --points-mobile-buy-clearance: calc(var(--points-mobile-buy-height) + var(--points-mobile-buy-safe-area) + var(--points-space-4));
+}
+
+.points-mobile-buy-bar {
+  position: fixed;
+  z-index: 61;
+  inset-inline: 0;
+  bottom: var(--points-bottom-nav-height, 0px);
+  display: flex;
+  gap: var(--points-space-2);
+  padding: var(--points-space-2) max(var(--points-space-4), env(safe-area-inset-right, 0px))
+    calc(var(--points-space-2) + var(--points-mobile-buy-safe-area)) max(var(--points-space-4), env(safe-area-inset-left, 0px));
+  border-top: 1px solid var(--border);
+  background: var(--points-panel);
+}
+
+.points-mobile-buy-bar button {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  gap: var(--points-space-2);
+  min-inline-size: 0;
+  min-block-size: 44px;
+  padding: 0 var(--points-space-2);
+  border: 1px solid currentColor;
+  border-radius: var(--points-radius-sm);
+  font: 700 var(--text-sm) var(--font-body);
+  cursor: pointer;
+}
+
+.points-mobile-buy-bar button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.points-mobile-buy-bar button strong {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.points-mobile-buy-bar__outcome--yes {
+  color: var(--points-yes-ink);
+  background: var(--points-control);
+}
+
+.points-mobile-buy-bar__outcome--no {
+  color: var(--points-no-ink);
+  background: var(--points-control);
+}
+
+.points-mobile-buy-bar__choose {
+  border-color: var(--orange);
+  color: var(--text-primary);
+  background: var(--points-control);
+}
