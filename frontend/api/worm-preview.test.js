@@ -19,6 +19,49 @@ async function request(handler, query, method = 'GET') {
   return res;
 }
 
+test('the frozen tournament serves its Spanish catalog and rejects unlisted children before fetching Worm', async () => {
+  const eventId = WORM_SOLANA_DEMO.eventId;
+  const allowedId = WORM_SOLANA_DEMO.marketId;
+  const allowed = { id: allowedId, eventId, category: 'politics', title: 'Mexico Legislative Election Winner', state: 'open',
+    outcomes: [{ is_yes: true, text: 'Yes' }, { is_yes: false, text: 'No' }] };
+  const foreign = { ...allowed, id: ID };
+  const liveCalls = [];
+  const handler = createWormPreviewHandler({
+    env: { ...ENABLED, VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_REF: 'worm-tournament', WORM_TOURNAMENT_CATALOG_FROZEN: 'true' },
+    sharedStore: null,
+    catalogSnapshot: { version: 'test-v1', markets: [allowed] },
+    markets: () => assert.fail('Frozen lists must not discover upstream markets'),
+    event: async () => ({ eventId, markets: [foreign, allowed] }),
+    market: async ({ marketId }) => { liveCalls.push(marketId); return { ...allowed, lastTradePrice: '0.44' }; },
+    now: () => NOW,
+  });
+  const list = await request(handler, 'view=markets&lang=es&q=elecciones%20legislativas');
+  assert.equal(list.code, 200);
+  assert.deepEqual(list.body.data.markets.map(row => row.id), [allowedId]);
+  assert.equal(list.body.data.markets[0].translations.es.title, '¿Qué partido ganará las elecciones legislativas de México?');
+  const parent = await request(handler, `view=event&eventId=${eventId}`);
+  assert.deepEqual(parent.body.data.markets.map(row => row.id), [allowedId]);
+  for (const query of [`view=market&marketId=${ID}`, `view=book&marketId=${ID}&outcome=yes`,
+    `view=market_volumes&marketIds=${allowedId},${ID}`, `view=event&eventId=${ID}`]) {
+    assert.equal((await request(handler, query)).code, 404);
+  }
+  assert.deepEqual(liveCalls, []);
+  const detail = await request(handler, `view=market&marketId=${allowedId}&lang=es`);
+  assert.equal(detail.body.data.lastTradePrice, '0.44');
+  assert.deepEqual(liveCalls, [allowedId]);
+});
+
+test('the freeze flag leaves live discovery active outside the tournament Preview', async () => {
+  for (const [environment, branch] of [['preview', 'worm'], ['production', 'worm-tournament']]) {
+    const handler = createWormPreviewHandler({
+      env: { ...ENABLED, VERCEL_ENV: environment, VERCEL_GIT_COMMIT_REF: branch, WORM_TOURNAMENT_CATALOG_FROZEN: 'true' },
+      sharedStore: null,
+      markets: async () => ({ markets: [{ id: ID }] }),
+    });
+    assert.deepEqual((await request(handler, 'view=markets')).body.data.markets, [{ id: ID }]);
+  }
+});
+
 test('resolved Worm feed uses a dedicated read-only view with cursor and closed-state filters', async () => {
   const data = { source: 'worm', readOnly: true, markets: [], nextCursor: 'next', hasMore: true, pageSize: 64 };
   const calls = [];
@@ -611,6 +654,26 @@ test('soccer card data is optional read-only metadata scoped to a single verifie
   assert.equal(result.body.data.eventId, ID);
   assert.equal(result.headers['Vercel-CDN-Cache-Control'], 'public, s-maxage=30, stale-while-revalidate=30');
   assert.deepEqual(calls, [ID]);
+});
+
+test('frozen soccer cards retain approved match results when Worm returns incomplete or unavailable detail', async () => {
+  const eventId = 'G4qq8uDwY1XRYGa3mAivk6fqY3mWvmZePtbNvABv9KDL';
+  const query = `view=soccer_card&eventId=${eventId}`;
+  const buildHandler = soccerCard => createWormPreviewHandler({
+    env: { ...ENABLED, VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_REF: 'worm-tournament', WORM_TOURNAMENT_CATALOG_FROZEN: 'true' },
+    sharedStore: null, now: () => Date.UTC(2026, 11, 7, 22), soccerCard,
+  });
+  const available = buildHandler(async () => ({ eventId, outcomes: [] }));
+  const unavailable = buildHandler(async () => { throw new Error('Worm is unavailable'); });
+  const first = await request(available, query);
+  assert.equal(first.code, 200);
+  assert.deepEqual(first.body.data.outcomes.map(({ role, title }) => [role, title]), [
+    ['home', 'CF Cruz Azul'], ['draw', 'Draw'], ['away', 'CD Guadalajara'],
+  ]);
+  assert.deepEqual((await request(unavailable, query)).body, first.body);
+  const liveOutcomes = first.body.data.outcomes.map(row => ({ ...row, yesPrice: 0.32 }));
+  const live = buildHandler(async () => ({ eventId, outcomes: liveOutcomes }));
+  assert.deepEqual((await request(live, query)).body.data.outcomes, liveOutcomes);
 });
 
 test('Worm preview forwards selected geography and rejects arbitrary or ambiguous scopes', async () => {

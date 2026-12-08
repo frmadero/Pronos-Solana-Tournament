@@ -2,6 +2,7 @@
 // npm --prefix frontend/app run test:worm-solana-browser
 // Set PLAYWRIGHT_CHANNEL=chrome to use installed Chrome instead of bundled Chromium.
 // Set WORM_PILOT_BUILD_DIR to a Preview-enabled Points build to test compiled assets.
+// Set WORM_PILOT_BUILD_TARGET=solana for the tournament build at /solana.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -13,6 +14,8 @@ import { instructions, pdas } from '../../../solana/client/src/program.js';
 import { WORM_SOLANA_DEMO } from '../../shared/worm-solana-demo.js';
 
 const appDir = fileURLToPath(new URL('../', import.meta.url));
+const buildTarget = process.env.WORM_PILOT_BUILD_TARGET === 'solana' ? 'solana' : 'points';
+const basePath = `/${buildTarget}`;
 const hash = text => createHash('sha256').update(text).digest('hex');
 const { eventId, marketId } = WORM_SOLANA_DEMO;
 const siblingId = 'Cij9jqo6hJA6DfViZgaRd9iQ3pTHBy737pAgBqTaFfFW';
@@ -29,8 +32,8 @@ const marketIds = [
   '2FXjbeopq8Gizockm4ySj7eLPgnNstBc5usr8ENKdBTH', '4tVkNZuLVx4FSoNFhWSDtWqbuasUf5zCGxhoUhLUJwPf',
 ];
 const marketTitle = 'What price will Solana hit in 2026?';
-const parentPath = '/points/markets/external/event/' + eventId;
-const marketPath = id => '/points/markets/external/' + id;
+const parentPath = basePath + '/markets/external/event/' + eventId;
+const marketPath = id => basePath + '/markets/external/' + id;
 const buyer = Keypair.generate();
 const authority = Keypair.generate();
 const wrongBuyer = Keypair.generate();
@@ -110,6 +113,8 @@ async function run(browser, origin) {
   let submits = 0;
   let signatures = 0;
   let pilotReads = 0;
+  let catalogReads = 0;
+  let adminSignedIn = false;
 
   await context.exposeBinding('mockSolanaConnect', () => walletMode === 'wrong-wallet' ? wrongBuyer.publicKey.toBase58() : wallet);
   await context.exposeBinding('mockSolanaSign', (_, wire) => {
@@ -149,6 +154,12 @@ async function run(browser, origin) {
     if (url.pathname === '/api/worm-solana-demo') {
       const view = url.searchParams.get('view');
       if (request.method() === 'GET') {
+        if (view === 'markets') {
+          catalogReads++;
+          if (!adminSignedIn) return error(401, 'not_authenticated');
+          return success({ open: 1, markets: [{ marketId, title: 'SOL drops to $50',
+            titleEs: 'SOL cae a $50', tradingCutoff: '2027-01-01T04:59:00Z' }] });
+        }
         pilotReads++;
         if (view === 'config') {
           if (gate === 'disabled') return error(404, 'disabled');
@@ -209,10 +220,17 @@ async function run(browser, origin) {
     }
 
     if (url.pathname === '/api/points/auth/me') {
-      return route.fulfill({ json: { authenticated: false } });
+      return route.fulfill({ json: adminSignedIn
+        ? { authenticated: true, username: 'mezcal', suborgId: 'test-suborg' } : { authenticated: false } });
+    }
+    if (url.pathname === '/api/points/admin/markets') {
+      return route.fulfill({ json: { markets: [] } });
     }
     if (url.pathname === '/api/worm-preview') {
       const view = url.searchParams.get('view');
+      if (view === 'markets' && url.searchParams.get('category') === 'crypto') {
+        return success({ source: 'worm', readOnly: true, markets: marketRows, nextCursor: null, hasMore: false });
+      }
       if (view === 'event') return success({ source: 'worm', readOnly: true, eventId, title: marketTitle,
         category: 'crypto', markets: marketRows, solanaDemo: { marketId } });
       if (view === 'market') {
@@ -240,8 +258,23 @@ async function run(browser, origin) {
     throw new Error(error.message + '\nPage: ' + body.slice(0, 1200) + '\nBrowser errors: ' + pageErrors.join(', '), { cause: error });
   });
 
-  const document = await page.goto(origin + parentPath);
-  assert.equal(document?.status(), 200, 'Could not load the localhost event document');
+  if (buildTarget === 'solana') {
+    for (const path of ['/c/deportes', '/c/esports', '/']) {
+      const document = await page.goto(origin + basePath + path);
+      assert.equal(document?.status(), 200, `Could not load ${path}`);
+      await see(page.getByRole('button', { name: 'Crypto', exact: true }));
+      assert.equal(await page.locator('[data-worm-devnet-market]').count(), 0);
+    }
+    assert.equal(catalogReads, 0, 'Public pages requested the Devnet catalog');
+    await page.getByRole('button', { name: 'Crypto', exact: true }).click();
+    await page.waitForURL(origin + basePath + '/c/crypto');
+    await page.locator(`[data-worm-event="${eventId}"] .worm-event-card-link`).first().click();
+    await page.waitForURL(origin + parentPath);
+    assert.equal((await page.reload())?.status(), 200, 'Could not refresh the tournament event URL');
+  } else {
+    const document = await page.goto(origin + parentPath);
+    assert.equal(document?.status(), 200, 'Could not load the localhost event document');
+  }
   await see(page.getByRole('heading', { level: 1, name: marketTitle }));
   const rows = await page.locator('[data-worm-event-market]').evaluateAll(items =>
     items.map(row => row.getAttribute('data-worm-event-market')).sort());
@@ -250,6 +283,7 @@ async function run(browser, origin) {
     page.waitForResponse(item => new URL(item.url()).pathname === '/api/worm-solana-demo' && item.status() === 200),
     page.locator('a[data-worm-solana-demo="' + marketId + '"]').click(),
   ]);
+  assert.equal(new URL(page.url()).pathname, marketPath(marketId));
   await see(panel.getByRole('heading', { name: 'Solana Devnet demo' }));
   assert.equal(await count(connect), 0);
 
@@ -326,12 +360,27 @@ async function run(browser, origin) {
   ]);
   await see(panel.getByRole('heading', { name: 'Solana Devnet demo' }));
   assert.equal(await count(connect), 0);
+  if (buildTarget === 'solana') {
+    adminSignedIn = true;
+    await page.goto(origin + basePath + '/admin?tab=markets&provider=worm');
+    const catalogButton = page.getByRole('button', { name: 'Solana Devnet', exact: true });
+    await see(catalogButton);
+    assert.equal(catalogReads, 0, 'The Devnet catalog needs to load on demand');
+    await catalogButton.click();
+    await see(page.getByRole('heading', { name: 'Mercados de Solana Devnet' }));
+    const devnetLink = page.locator(`[data-worm-devnet-market="${marketId}"]`);
+    await see(devnetLink);
+    assert.equal(await devnetLink.getAttribute('href'), marketPath(marketId));
+    assert.match(await devnetLink.innerText(), /SOL cae a \$50/);
+    assert.equal(catalogReads, 1);
+  }
   assert.deepEqual(pageErrors, []);
   await context.close();
 }
 
-process.env.BUILD_TARGET = 'points';
+process.env.BUILD_TARGET = buildTarget;
 process.env.VITE_WORM_PREVIEW_ENABLED = 'true';
+process.env.VITE_POINTS_ADMIN_USERNAMES = 'mezcal';
 process.env.VITE_VERCEL_ENV = 'preview';
 const configFile = appDir + 'vite.config.js';
 const listen = { host: '127.0.0.1', port: 0 };
@@ -345,7 +394,7 @@ try {
   const port = server.httpServer.address().port;
   browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || undefined });
   await run(browser, 'http://127.0.0.1:' + port);
-  console.log('Passed localhost SOL pilot smoke: full event, gated wallets, tamper/cancel, buy recovery and finalized claim.');
+  console.log('Passed localhost SOL pilot smoke: full event, gated wallets, tamper/cancel, buy recovery, finalized claim and admin catalog visibility.');
 } finally {
   await browser?.close();
   if (outDir) await new Promise(resolve => server.httpServer.close(resolve));

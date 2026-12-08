@@ -1,11 +1,16 @@
 import { applyCors } from './_lib/cors.js';
+import { requirePointsAdmin } from './_lib/points-admin.js';
 import { isWormSolanaDemoEnabled } from '../shared/worm-solana-demo.js';
 import { demoError, WormSolanaDemoError, loadWormSolanaDemoConfig, publicWormSolanaDemoConfig,
   readWormSolanaDeployment } from './_lib/worm-solana-demo-config.js';
+import { catalogDigest, devnetCatalog } from './_lib/worm-devnet-catalog.js';
+import { createWormTranslator } from './_lib/worm-translation.js';
+import tournamentSnapshot from './_lib/worm-tournament-catalog.data.json' with { type: 'json' };
+import tournamentSpanish from './_lib/worm-tournament-spanish.json' with { type: 'json' };
 import { createWormSolanaDemoStore } from './_lib/worm-solana-demo-store.js';
 import { OPERATION_ID, createWormSolanaDemoRuntime } from './_lib/worm-solana-demo-runtime.js';
 
-const GET_FIELDS = { config: ['view'], position: ['view', 'wallet'], status: ['view', 'wallet', 'operationId'] };
+const GET_FIELDS = { markets: ['view'], config: ['view'], position: ['view', 'wallet'], status: ['view', 'wallet', 'operationId'] };
 const POST_FIELDS = { quote: ['action', 'wallet', 'side', 'shares'], claim: ['action', 'wallet'],
   submit: ['action', 'wallet', 'operationId', 'signedTransaction'] };
 
@@ -37,6 +42,22 @@ function getInput(req) {
   return { ...query, marketId };
 }
 
+// Open catalog markets, soonest cutoff first, only when the Preview manifest
+// pins this exact catalog.
+export function openCatalogMarkets(env, { catalog = devnetCatalog(), now = Date.now(), limit = 300, marketIds } = {}) {
+  let pinned;
+  try { pinned = JSON.parse(env.WORM_SOLANA_DEMO_DEPLOYMENT)?.catalog; } catch { pinned = null; }
+  if (!pinned || pinned.cycleId !== catalog.cycleId || pinned.digest !== catalogDigest(catalog)) {
+    throw demoError('demo_configuration_unavailable', 503);
+  }
+  const markets = Object.values(catalog.markets)
+    .filter(record => (!marketIds || marketIds.has(record.wormChildId)) && Date.parse(record.tradingCutoff) > now + 60_000)
+    .sort((a, b) => Date.parse(a.tradingCutoff) - Date.parse(b.tradingCutoff) || a.wormChildId.localeCompare(b.wormChildId));
+  return { cycleId: catalog.cycleId, open: markets.length,
+    markets: markets.slice(0, limit).map(record => ({ marketId: record.wormChildId,
+      title: record.title.replace(/^(.+?): \1: /, '$1: '), tradingCutoff: record.tradingCutoff })) };
+}
+
 function postInput(req) {
   const origin = req.headers?.origin;
   if (origin && origin !== `https://${req.headers.host}`) throw demoError('cross_origin_state_change', 403);
@@ -53,6 +74,9 @@ function postInput(req) {
 
 export function createWormSolanaDemoHandler({ env = process.env, loadConfig = loadWormSolanaDemoConfig,
   readDeployment = readWormSolanaDeployment, openStore = createWormSolanaDemoStore, now = Date.now } = {}) {
+  const localize = createWormTranslator({ env: {}, now, reviewedCopy: tournamentSpanish });
+  const frozenMarketIds = isWormSolanaDemoEnabled(env) && env.WORM_TOURNAMENT_CATALOG_FROZEN === 'true'
+    ? new Set(tournamentSnapshot.markets.map(market => market.id)) : null;
   return async function handler(req, res) {
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -66,6 +90,16 @@ export function createWormSolanaDemoHandler({ env = process.env, loadConfig = lo
     }
     try {
       const input = req.method === 'GET' ? getInput(req) : postInput(req);
+      if (input.view === 'markets') {
+        if (!requirePointsAdmin(req, res)) return;
+        if (input.marketId) throw demoError('invalid_request');
+        const catalog = openCatalogMarkets(env, { now: now(), marketIds: frozenMarketIds });
+        const localizedMarkets = await localize(catalog.markets);
+        const markets = localizedMarkets.map(({ translations, ...market }) => ({
+          ...market, ...(translations?.es?.title ? { titleEs: translations.es.title } : {}),
+        }));
+        return res.status(200).json({ ok: true, data: { ...catalog, markets } });
+      }
       if ((input.view === 'status' || input.action === 'submit')
         && (typeof input.operationId !== 'string' || !OPERATION_ID.test(input.operationId))) throw demoError('invalid_request');
       if (input.view !== 'config' && typeof input.wallet !== 'string') throw demoError('invalid_wallet');
