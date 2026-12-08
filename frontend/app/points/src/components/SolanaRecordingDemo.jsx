@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useLang } from '@app/lib/i18n.js';
 import { SOLANA_RECORDING_FUNDING } from '../../../../shared/worm-solana-demo.js';
-import { RECORDING_REFERENCE_MXN_PER_USDC } from '../lib/solanaRecordingDemo.js';
+import { RECORDING_REFERENCE_MXN_PER_USDC, solanaJudgeDemoEnabled } from '../lib/solanaRecordingDemo.js';
 import { useSolanaRecordingSession } from '../lib/solanaRecordingSession.jsx';
 import { setWormMxnRate } from '../lib/wormProbability.js';
 import RecordingFundingFlow from './RecordingFundingFlow.jsx';
@@ -31,11 +31,15 @@ export default function SolanaRecordingDemo({ panel, onClose }) {
   useEffect(() => {
     setWormMxnRate(session?.fx?.mxnPerUsdc ?? RECORDING_REFERENCE_MXN_PER_USDC);
   }, [session?.fx?.mxnPerUsdc]);
+  const badge = solanaJudgeDemoEnabled ? (en ? 'Local demo' : 'Demo local') : (en ? 'Demo mode' : 'Modo demo');
+  const disclosure = solanaJudgeDemoEnabled
+    ? (en ? 'Sample market data, accounts and trades' : 'Datos de mercado, cuentas y operaciones de prueba')
+    : (en ? 'Simulated accounts and trades' : 'Cuentas y operaciones simuladas');
   return (
     <>
-      <aside className="solana-recording-banner" aria-label={en ? 'Demo mode' : 'Modo demo'}>
-        <strong>{en ? 'Demo mode' : 'Modo demo'}</strong>
-        <span>{en ? 'Simulated accounts and trades' : 'Cuentas y operaciones simuladas'}</span>
+      <aside className="solana-recording-banner" aria-label={badge}>
+        <strong>{badge}</strong>
+        <span>{disclosure}</span>
       </aside>
       {panel && <RecordingAccountDialog key={panel} panel={panel} onClose={onClose} />}
     </>
@@ -72,7 +76,7 @@ function RecordingAccountDialog({ panel, onClose }) {
 
   function signIn(event) {
     event.preventDefault();
-    submit('login', { email: email.trim().toLowerCase(), ...(needsCode && { code }) });
+    submit('login', solanaJudgeDemoEnabled ? undefined : { email: email.trim().toLowerCase(), ...(needsCode && { code }) });
   }
 
   function addFunds(event) {
@@ -119,19 +123,23 @@ function RecordingAccountDialog({ panel, onClose }) {
       {error && <p className="solana-recording-error" role="alert">{text(...(LABELS[error] ?? LABELS.recording_unavailable))}</p>}
       {!unavailable && !showWallet && (
         <form className="solana-recording-form" onSubmit={signIn}>
-          <label>
-            {text('Correo electrónico', 'Email address')}
-            <Input
-              type="email" autoComplete="email" placeholder={text('tu@correo.com', 'you@email.com')}
-              required value={email} disabled={pending}
-              onChange={event => {
-                setEmail(event.target.value);
-                setNeedsCode(false);
-                setCode('');
-                setError(null);
-              }}
-            />
-          </label>
+          {solanaJudgeDemoEnabled ? (
+            <p>{text('Usa una cuenta de muestra para probar el flujo completo.', 'Use a sample account to try the full demo.')}</p>
+          ) : (
+            <label>
+              {text('Correo electrónico', 'Email address')}
+              <Input
+                type="email" autoComplete="email" placeholder={text('tu@correo.com', 'you@email.com')}
+                required value={email} disabled={pending}
+                onChange={event => {
+                  setEmail(event.target.value);
+                  setNeedsCode(false);
+                  setCode('');
+                  setError(null);
+                }}
+              />
+            </label>
+          )}
           {needsCode && (
             <label>
               {text('Código de acceso de la demo', 'Demo access code')}
@@ -141,7 +149,7 @@ function RecordingAccountDialog({ panel, onClose }) {
               />
             </label>
           )}
-          <Button variant="primary" type="submit" disabled={pending || !email || (needsCode && !code)}>
+          <Button variant="primary" type="submit" disabled={pending || (!solanaJudgeDemoEnabled && (!email || (needsCode && !code)))}>
             {text('Entrar a la demo', 'Sign in to the demo')}
           </Button>
         </form>
@@ -149,7 +157,7 @@ function RecordingAccountDialog({ panel, onClose }) {
       {showWallet && (
         <div className="solana-recording-content">
           <dl className="solana-recording-account">
-            <div><dt>{admin ? text('Presentador', 'Presenter') : text('Invitado', 'Guest')}</dt><dd>{session.email}</dd></div>
+            <div><dt>{solanaJudgeDemoEnabled ? text('Cuenta de muestra', 'Sample account') : admin ? text('Presentador', 'Presenter') : text('Invitado', 'Guest')}</dt><dd>{session.email}</dd></div>
             <div><dt>{text('Saldo de demo', 'Demo balance')}</dt><dd role="status">{mxn(session.balanceMinor)}</dd></div>
             {session.usdcBalance && <div>
               <dt>{text('En tu cartera Solana', 'In your Solana wallet')}</dt><dd>{session.usdcBalance} USDC</dd>

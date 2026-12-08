@@ -5,4 +5,4 @@ app/dist/
 mvp/dist/
 /solana/
 package-lock.json
-app/package-lock.json
+!app/package-lock.json

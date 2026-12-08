@@ -13,7 +13,7 @@ import { localizeWormMarket, toWormPronosCard, WORM_CATEGORIES } from '../lib/wo
 import { wormLastYesTrade } from '../lib/wormMarketDisplay.js';
 import { wormOutcomeOptions } from '../lib/wormOutcomePreview.js';
 import { Button, Card, Tabs } from '../ui/index.jsx';
-import { solanaRecordingDemoEnabled } from '../lib/solanaRecordingDemo.js';
+import { solanaJudgeDemoEnabled, solanaRecordingDemoEnabled } from '../lib/solanaRecordingDemo.js';
 import { wormDollars, wormShowsPesos } from '../lib/wormProbability.js';
 import '@app/pages/WormPreviewPage.css';
 import './PointsExternalMarkets.css';
@@ -21,6 +21,7 @@ import { WormMarketTeams } from '../components/WormSoccerRows.jsx';
 import WormFeeEstimate from '../components/WormFeeEstimate.jsx';
 import MobileMarketBuyBar from '../components/MobileMarketBuyBar.jsx';
 import WormMarketVolume from '../components/WormMarketVolume.jsx';
+import WormRecordingTrade from '../components/WormRecordingTrade.jsx';
 import WormResolvedResult from '../components/WormResolvedResult.jsx';
 import WormTradeTicker from '../components/WormTradeTicker.jsx';
 import './PointsWormMarket.css';
@@ -331,6 +332,7 @@ function WormMarketDetail({ id, lang, onOpenLogin }) {
   const open = card && market.state === 'open';
   const isDemo = market?.solanaDemo?.marketId === id;
   const isRecording = isDemo && solanaRecordingDemoEnabled;
+  const judgeTrade = isRecording && solanaJudgeDemoEnabled;
   const showMobileBuyBar = isMobile && open && !error;
   const tradeOutcome = tradeSelection && tradeSelection.routeOutcome === selectedOutcome
     ? tradeSelection.outcome : selectedOutcome ?? 'yes';
@@ -410,7 +412,9 @@ function WormMarketDetail({ id, lang, onOpenLogin }) {
                 {open && !isDemo && <WormFeeEstimate marketId={id} lang={lang}
                   side={tradeSide} onSideChange={setTradeSide} outcome={tradeOutcome} onOutcomeChange={chooseTradeOutcome}
                   outcomes={tradeOutcomes} />}
-                {isRecording && <Button variant="primary" onClick={() => onOpenLogin?.({ recordingSide: tradeOutcome })}>
+                {judgeTrade && <WormRecordingTrade market={localized} lang={lang} quotes={quotes}
+                  side={tradeSide} onSide={setTradeSide} outcome={tradeOutcome} onOutcome={chooseTradeOutcome} onOpenLogin={onOpenLogin} />}
+                {isRecording && !judgeTrade && <Button variant="primary" onClick={() => onOpenLogin?.({ recordingSide: tradeOutcome })}>
                   {tradeLabel}
                 </Button>}
                 {isDemo && !isRecording && (
@@ -436,7 +440,8 @@ function WormMarketDetail({ id, lang, onOpenLogin }) {
             label: option.label,
             percent: option.buyPrice == null ? null : Math.round(option.buyPrice * 100),
             onBuy: () => {
-              if (isRecording) onOpenLogin?.({ recordingSide: option.side });
+              if (judgeTrade) openBuyEstimate(option.side);
+              else if (isRecording) onOpenLogin?.({ recordingSide: option.side });
               else if (isDemo) setDemoBuyRequest({ side: option.side });
               else openBuyEstimate(option.side);
             },

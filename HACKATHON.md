@@ -138,6 +138,26 @@ Arbitrum MXNB protocol. Open-source dependencies: Anchor, `@solana/web3.js`, `@s
 - **One wallet, no seed phrase.** Turnkey creates the user's Solana wallet behind an email login.
   The user signs the buy and claim with it, never sees a seed phrase, and owns the position on-chain.
 
+## Try the standalone demo
+
+Install Node.js 22 or newer with npm, clone this repository, and run `npm run demo` from the repository
+root. Open the `/solana/` address printed in the terminal. The default is `http://127.0.0.1:4173/solana/`.
+The first run downloads npm packages. After startup, the market feed and demo API run locally using the
+checked-in catalog and sample prices. The app starts without an API key, account, wallet, or funded Devnet signer.
+
+1. Click **Iniciar sesión**, then **Entrar a la demo** to start a sample session.
+2. Open **Cartera de demo**, approve the simulated wallet, and choose **Agregar pesos con Apple Pay**.
+   Use a fictional name and CURP such as `DEMO000000MDFXXX00` in the identity walkthrough. Simulate the
+   ID scan, selfie, and Face ID confirmation to add a test balance.
+3. Open the featured **¿Qué precio alcanzará Solana en 2026?** market and choose **Baja a 50**. Buy or sell an
+   outcome from the regular market page, then open **Portafolio** to see your position.
+4. Open **Cartera de demo** to rehearse a SPEI withdrawal using the sample bank account. Choose
+   **Reiniciar simulación** in the wallet to start over, or press Ctrl+C in the terminal to stop the server.
+
+The local demo simulates login, identity verification, funds, trades, and transfers. Balances and trades
+persist across page reloads during a run. The separate [Devnet receipts](#on-chain-evidence-solana-devnet)
+show on-chain execution from the operator rehearsal.
+
 ## Running it
 
 Run each line from the repository root.
@@ -154,6 +174,17 @@ rehearsal commands and the hosted Preview setup are in [`solana/README.md`](sola
 To compile the Solana frontend, run `cd frontend/app && npm install && npm run build:solana`.
 The hosted rehearsal uses separate environment configuration. Only allowlisted Devnet wallets can buy.
 A fresh hosted Turnkey buy and claim remains unverified.
+
+To run the browser checks, install the bundled Chromium headless shell. With the local demo already
+running, execute the standalone walkthrough from another terminal. Pass the printed origin as the last
+argument if the port differs from the default.
+
+```bash
+(cd frontend/app && npx playwright install --only-shell chromium)
+node frontend/app/tests/solana-judge.browser.mjs
+(cd solana/client && npm ci)
+WORM_PILOT_BUILD_TARGET=solana npm --prefix frontend/app run test:worm-solana-browser
+```
 
 ## Limits, stated plainly
 

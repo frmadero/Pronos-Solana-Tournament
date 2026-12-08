@@ -13,7 +13,7 @@ import { PointsAuthProvider } from '@app/lib/pointsAuth.js';
 import { preloadCryptoTicker } from './lib/useCryptoTicker.js';
 import App, { isWormStreamPath } from './App.jsx';
 import { PointsExecutionProvider } from './lib/PointsExecution.jsx';
-import { solanaRecordingDemoEnabled } from './lib/solanaRecordingDemo.js';
+import { solanaJudgeDemoEnabled, solanaRecordingDemoEnabled } from './lib/solanaRecordingDemo.js';
 import '@app/styles/mvp.css';
 import './points.css';
 import './design/tokens.css';
@@ -85,7 +85,7 @@ async function bootstrap() {
   // live chart movement the moment the user opens one — without this,
   // the chart only starts populating on detail-page mount and re-empties
   // every navigation. The store persists across mounts.
-  if (needsPointsSession) {
+  if (needsPointsSession && !solanaJudgeDemoEnabled) {
     preloadCryptoTicker('BTC-USD');
     preloadCryptoTicker('ETH-USD');
   }

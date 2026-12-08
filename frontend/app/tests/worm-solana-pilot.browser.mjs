@@ -1,15 +1,18 @@
 // From the repo root, install solana/client and frontend/app, then run
 // npm --prefix frontend/app run test:worm-solana-browser
 // Set PLAYWRIGHT_CHANNEL=chrome to use installed Chrome instead of bundled Chromium.
-// Set WORM_PILOT_BUILD_DIR to a Preview-enabled Points build to test compiled assets.
+// Set WORM_PILOT_BUILD_DIR to reuse a build with Worm preview and external wallets enabled.
 // Set WORM_PILOT_BUILD_TARGET=solana for the tournament build at /solana.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Keypair, PublicKey, SystemProgram, Transaction } from '@solana/web3.js';
 import bs58 from 'bs58';
 import { chromium } from 'playwright';
-import { createServer, preview } from 'vite';
+import { build, preview } from 'vite';
 import { instructions, pdas } from '../../../solana/client/src/program.js';
 import { WORM_SOLANA_DEMO } from '../../shared/worm-solana-demo.js';
 
@@ -253,7 +256,7 @@ async function run(browser, origin) {
       }
       if (view === 'markets') {
         const category = url.searchParams.get('category');
-        const markets = category === 'crypto' ? marketRows : category ? [] : [marketRows[0]];
+        const markets = !category || category === 'crypto' ? marketRows : [];
         return success({ source: 'worm', readOnly: true, markets, nextCursor: null, hasMore: false });
       }
       if (view === 'event') return success({ source: 'worm', readOnly: true, eventId, title: marketTitle,
@@ -472,19 +475,20 @@ process.env.VITE_POINTS_ADMIN_USERNAMES = 'mezcal';
 process.env.VITE_VERCEL_ENV = 'preview';
 const configFile = appDir + 'vite.config.js';
 const listen = { host: '127.0.0.1', port: 0 };
-const outDir = process.env.WORM_PILOT_BUILD_DIR;
-const server = outDir
-  ? await preview({ configFile, build: { outDir }, preview: listen })
-  : await createServer({ configFile, server: listen });
+const providedBuildDir = process.env.WORM_PILOT_BUILD_DIR;
+const temporaryBuildDir = providedBuildDir ? null : await mkdtemp(join(tmpdir(), 'pronos-worm-pilot-'));
+const outDir = providedBuildDir || temporaryBuildDir;
+let server;
 let browser;
 try {
-  if (!outDir) await server.listen();
+  if (temporaryBuildDir) await build({ configFile, build: { outDir }, logLevel: 'warn' });
+  server = await preview({ configFile, build: { outDir }, preview: listen });
   const port = server.httpServer.address().port;
   browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || undefined });
   await run(browser, 'http://127.0.0.1:' + port);
   console.log('Passed localhost SOL pilot smoke: funding simulation and scoped Stage quotes, full event, gated wallets, tamper/cancel, buy recovery, finalized claim and Solana admin isolation.');
 } finally {
   await browser?.close();
-  if (outDir) await new Promise(resolve => server.httpServer.close(resolve));
-  else await server.close();
+  if (server) await new Promise(resolve => server.httpServer.close(resolve));
+  if (temporaryBuildDir) await rm(temporaryBuildDir, { recursive: true, force: true });
 }

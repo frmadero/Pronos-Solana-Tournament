@@ -1,6 +1,5 @@
-import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { SOLANA_RECORDING_FUNDING, SOLANA_RECORDING_PURCHASE_MAX_MINOR, WORM_SOLANA_DEMO } from '../shared/worm-solana-demo.js';
-import { requestDyneroxOffRampRate, requestDyneroxOnRampUsdc } from './_lib/dynerox-funding.js';
 import { readCookie } from './_lib/mvp-access-gate.js';
 import { clientIp, rateLimit } from './_lib/rate-limit.js';
 import { appendResponseCookie } from './_lib/response-cookies.js';
@@ -92,7 +91,8 @@ function sendSession(res, state, secret, origin, writeCookie = false) {
     const payload = state ? Buffer.from(JSON.stringify(state)).toString('base64url') : '';
     const value = state ? `${payload}.${signature(payload, secret, origin).toString('base64url')}` : '';
     const maxAge = state ? Math.max(0, Math.ceil((state.exp - Date.now()) / 1000)) : 0;
-    appendResponseCookie(res, `${COOKIE}=${value}; Path=/solana; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Strict`);
+    const secure = origin.startsWith('https://') ? '; Secure' : '';
+    appendResponseCookie(res, `${COOKIE}=${value}; Path=/solana; Max-Age=${maxAge}; HttpOnly${secure}; SameSite=Strict`);
   }
   const session = state && {
     role: state.role, email: state.email, balanceMinor: state.balanceMinor, walletApproved: state.walletApproved,
@@ -226,7 +226,7 @@ function tradeMarket(res, state, input, config, origin) {
   if (!['yes', 'no'].includes(side) || !Number.isInteger(priceBps) || priceBps < 1 || priceBps >= PRICE_BPS_SCALE) {
     return fail(res, 400, 'recording_invalid_amount');
   }
-  if (!wormContractIsOpen(frozenMarkets.get(marketId), Date.now())) return fail(res, 409, 'recording_market_unavailable');
+  if (!wormContractIsOpen((config.markets ?? frozenMarkets).get(marketId), Date.now())) return fail(res, 409, 'recording_market_unavailable');
   return action === 'trade_buy' ? buyPosition(res, state, input, config, origin) : sellPosition(res, state, input, config, origin);
 }
 
@@ -239,12 +239,12 @@ function usdc(amountMinor, mxnPerUsdc) {
 function withRate(env, quote, fallback, done) {
   const apiKey = env.DYNEROX_API_KEY?.trim();
   if (!apiKey) return done(fallback);
-  return quote(apiKey).then(done, () => done(fallback));
+  return import('./_lib/dynerox-funding.js').then(client => quote(client, apiKey)).then(done, () => done(fallback));
 }
 
 function deposit(res, state, amountMinor, env, config, origin) {
   const mxnAmount = (amountMinor / 100).toFixed(2).replace(/\.?0+$/, '');
-  return withRate(env, apiKey => requestDyneroxOnRampUsdc({ apiKey, fetchImpl: globalThis.fetch, mxnAmount })
+  return withRate(env, ({ requestDyneroxOnRampUsdc }, apiKey) => requestDyneroxOnRampUsdc({ apiKey, fetchImpl: globalThis.fetch, mxnAmount })
     .then(netUsdc => ({ mxnPerUsdc: (Number(mxnAmount) / Number(netUsdc)).toFixed(4), source: 'dynerox' })), REFERENCE_FX, fx => {
     const next = { ...state, balanceMinor: amountMinor, funded: true, fx, deposit: { amountMinor, usdc: usdc(amountMinor, fx.mxnPerUsdc) } };
     return sendSession(res, next, config.secret, origin, true);
@@ -256,7 +256,7 @@ function withdrawSpei(res, state, amountMinor, config, origin, env = {}) {
   if (!state.walletApproved) return fail(res, 409, 'recording_wallet_approval_required');
   if (state.withdrawal) return fail(res, 409, 'recording_withdrawal_completed');
   if (amountMinor > state.balanceMinor) return fail(res, 409, 'recording_insufficient_demo_funds');
-  return withRate(env, apiKey => requestDyneroxOffRampRate({ apiKey, fetchImpl: globalThis.fetch })
+  return withRate(env, ({ requestDyneroxOffRampRate }, apiKey) => requestDyneroxOffRampRate({ apiKey, fetchImpl: globalThis.fetch })
     .then(quote => ({ mxnPerUsdc: quote.mxnPerUsdc, source: 'dynerox' })), state.fx ?? REFERENCE_FX, fx => {
     const withdrawal = { id: `sim-spei-${randomUUID()}`, amountMinor, usdc: usdc(amountMinor, fx.mxnPerUsdc), fx };
     return sendSession(res, { ...state, balanceMinor: state.balanceMinor - amountMinor, withdrawal }, config.secret, origin, true);
@@ -269,7 +269,28 @@ export default function recordingSession(req, res, env = process.env) {
   if (!origin || !isSolanaRequest(req, origin)) return fail(res, 404, 'recording_unavailable');
   const config = settings(env);
   if (!config) return fail(res, 404, 'recording_unavailable');
+  return runRecordingSession(req, res, origin, config, env, body => login(req, res, body, config, origin));
+}
 
+// The standalone runner calls this directly on its loopback listener. The
+// deployed request handler above always enforces the hosted Preview gate.
+export function createJudgeRecordingSession(markets) {
+  const config = { secret: randomBytes(32), markets: new Map(markets.map(market => [market.id, market])) };
+  return (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    const host = req.headers.host ?? '';
+    const origin = `http://${host}`;
+    if (req.socket.remoteAddress !== '127.0.0.1' || !/^127\.0\.0\.1:[0-9]{1,5}$/.test(host)
+      || !isSolanaRequest(req, origin)) return fail(res, 404, 'recording_unavailable');
+    return runRecordingSession(req, res, origin, config, {}, body => {
+      if (Object.keys(body).length !== 1) return fail(res, 400, 'recording_invalid_input');
+      const state = resetState('admin', 'judge@example.com', Date.now() + SESSION_SECONDS * 1000);
+      return sendSession(res, state, config.secret, origin, true);
+    });
+  };
+}
+
+function runRecordingSession(req, res, origin, config, env, signIn) {
   const state = sessionCookie(req, config.secret, origin);
   if (req.method === 'GET') return sendSession(res, state, config.secret, origin);
   if (req.method !== 'POST') {
@@ -284,7 +305,7 @@ export default function recordingSession(req, res, env = process.env) {
     return fail(res, 400, 'recording_invalid_input');
   }
   const { action } = body;
-  if (action === 'login') return login(req, res, body, config, origin);
+  if (action === 'login') return signIn(body);
   if (action === 'add_demo_funds' && !Object.hasOwn(body, 'amountMinor')) {
     body = { ...body, amountMinor: SOLANA_RECORDING_FUNDING.defaultMinor };
   }

@@ -29,7 +29,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '../..');
 const nodeModuleSegment = `${path.sep}node_modules${path.sep}`;
 
-const rootEnv = loadEnv(process.env.NODE_ENV || 'development', repoRoot, '');
+const rootEnv = process.env.PRONOS_LOCAL_JUDGE === '1' ? {} : loadEnv(process.env.NODE_ENV || 'development', repoRoot, '');
 for (const [key, value] of Object.entries(rootEnv)) {
   if (process.env[key] == null) process.env[key] = value;
 }
@@ -476,13 +476,14 @@ function solanaPreviewHtml() {
 }
 
 function solanaScopedUrls() {
-  const clientRoots = ['src', 'points/src'].map(dir => path.resolve(__dirname, dir) + path.sep);
+  const clientRoots = ['src', 'points/src'].map(dir => normalizeViteId(path.resolve(__dirname, dir)) + '/');
   const rootUrl = /^\/(?:api|css)(?=[/?#]|$)/;
   return {
     name: 'solana-scoped-urls',
     enforce: 'post',
     transform(code, id) {
-      if (!clientRoots.some(root => id.startsWith(root)) || !/\.[jt]sx?$/.test(id)) return null;
+      const normalizedId = normalizeViteId(id);
+      if (!clientRoots.some(root => normalizedId.startsWith(root)) || !/\.[jt]sx?$/.test(normalizedId)) return null;
       if (!code.includes('/api') && !code.includes('/css')) return null;
 
       const positions = [];

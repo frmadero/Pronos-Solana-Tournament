@@ -1,6 +1,7 @@
 import React, { useId, useRef, useState } from 'react';
 import { odds, time } from '@app/components/WormMarketReadout.jsx';
 import { SOLANA_RECORDING_PURCHASE_MAX_MINOR, WORM_SOLANA_DEMO } from '../../../../shared/worm-solana-demo.js';
+import { solanaJudgeDemoEnabled } from '../lib/solanaRecordingDemo.js';
 import { useSolanaRecordingSession } from '../lib/solanaRecordingSession.jsx';
 import { useWormCardBook } from '../lib/useWormCardBook.js';
 import { wormLastYesTrade } from '../lib/wormMarketDisplay.js';
@@ -188,8 +189,11 @@ function PriceSource({ price, lang }) {
     reference: en ? 'Worm reference price' : 'Precio de referencia de Worm',
     replay: en ? '50% price for the $50 SOL replay' : 'Precio de 50% para la repetición de SOL a 50 USD',
   };
+  const label = solanaJudgeDemoEnabled
+    ? (price ? (en ? 'Sample price' : 'Precio de prueba') : (en ? 'No sample price yet.' : 'Aún no hay precio de prueba.'))
+    : (price ? source[price.kind] : (en ? 'Worm has no price for this order.' : 'Worm no muestra un precio para esta orden.'));
   return <p className="worm-recording-trade-note">
-    {price ? source[price.kind] : (en ? 'Worm has no price for this order.' : 'Worm no muestra un precio para esta orden.')}
+    {label}
     {price?.observedAt && <> · <time dateTime={price.observedAt}>{time(price.observedAt, lang)}</time></>}
   </p>;
 }
