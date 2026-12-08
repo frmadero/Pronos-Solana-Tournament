@@ -51,6 +51,7 @@ import { openWormTrendingMarkets, orderWormTrendingCards } from '../lib/wormTren
 import PointsMarketSort from '../components/PointsMarketSort.jsx';
 import { orderPointsMarkets, resolvePointsMarketSort } from '@app/lib/pointsMarketOrdering.js';
 import PointsActivityCarousel from '../components/PointsActivityCarousel.jsx';
+import WormHotCarousel from '../components/WormHotCarousel.jsx';
 import { ActivityCarouselSkeleton, MarketGridSkeleton } from '../components/PointsSkeleton.jsx';
 import CombinadaMarketPickerDrawer from '../components/CombinadaMarketPickerDrawer.jsx';
 import {
@@ -163,6 +164,7 @@ export default function PointsHome({ onOpenLogin }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const wormDiscovery = import.meta.env.VITE_WORM_PREVIEW_ENABLED === 'true';
+  const showDyneroxPartner = wormDiscovery && import.meta.env.BASE_URL === '/solana/';
   const mapEnabled = !onchain || wormDiscovery;
   const trendingView = mapEnabled && searchParams.get('view') === 'map' ? 'map' : 'markets';
   const [mapRegion, setMapRegion] = useState('all');
@@ -482,7 +484,11 @@ export default function PointsHome({ onOpenLogin }) {
           the chart + tape batches it fires itself. Hidden while searching:
           a query means the user is hunting for one market, not browsing
           what's hot. */}
-      {!error && !searchQuery && trendingView === 'markets' && (
+      {wormDiscovery && !searchQuery && trendingView === 'markets' && (
+        <WormHotCarousel markets={wormMarkets} lang={lang} />
+      )}
+
+      {!wormDiscovery && !error && !searchQuery && trendingView === 'markets' && (
         loading
           ? <ActivityCarouselSkeleton isMobile={isMobile} />
           : <PointsActivityCarousel markets={carouselMarkets} count={7} />
@@ -719,17 +725,21 @@ export default function PointsHome({ onOpenLogin }) {
           MXNB is the peso-pegged stablecoin we'll eventually use for
           on-chain settlement. Logos are text badges for now to keep
           the build self-contained — can swap in SVG art later. */}
-      {!onchain && <section id="partners" className="points-home-info">
+      {(!onchain || showDyneroxPartner) && <section id="partners" className="points-home-info">
         <div className="section-header">
           <div className="section-title">{t('points.home.partners.title')}</div>
         </div>
 
-        <div className="points-partners-grid">
+        <div className={`points-partners-grid${showDyneroxPartner ? ' points-partners-grid--five' : ''}`}>
           {[
             { name: 'Turnkey',   href: 'https://turnkey.com', role: t('points.home.partners.turnkey.role'),   description: t('points.home.partners.turnkey.desc') },
             { name: 'Bitso',     href: 'https://bitso.com',   role: t('points.home.partners.bitso.role'),     description: t('points.home.partners.bitso.desc') },
             { name: 'MXNB',      href: 'https://mxnb.mx',     role: t('points.home.partners.mxnb.role'),      description: t('points.home.partners.mxnb.desc') },
             { name: 'Chainlink', href: 'https://chain.link',  role: t('points.home.partners.chainlink.role'), description: t('points.home.partners.chainlink.desc') },
+            ...(showDyneroxPartner ? [{
+              name: 'Dynerox', href: 'https://dynerox.com/',
+              role: t('points.home.partners.dynerox.role'), description: t('points.home.partners.dynerox.desc'),
+            }] : []),
           ].map(p => (
             <a
               key={p.name}

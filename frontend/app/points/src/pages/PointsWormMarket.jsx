@@ -5,22 +5,24 @@ import { useIsMobile } from '@app/lib/useIsMobile.js';
 import { WORM_HISTORY_RANGES } from '../../../../shared/worm-history.js';
 import { validWormEventId, wormEventPath } from '@app/lib/wormRoutes.js';
 import MultiSparkline from '@app/components/MultiSparkline.jsx';
-import { priceDomain } from '@app/components/Sparkline.jsx';
 import { MarketRules, WormMarketSchedule, odds, time } from '@app/components/WormMarketReadout.jsx';
 import { wormClient } from '../lib/useWormCatalog.js';
 import { useWormQuoteView } from '../lib/useWormQuoteView.js';
 import { wormDisplayedQuote, wormQuoteCache } from '../lib/wormQuoteCache.js';
 import { localizeWormMarket, toWormPronosCard, WORM_CATEGORIES } from '../lib/wormDiscovery.js';
-import { wormLastTradeReference } from '../lib/wormMarketDisplay.js';
+import { wormLastYesTrade } from '../lib/wormMarketDisplay.js';
 import { wormOutcomeOptions } from '../lib/wormOutcomePreview.js';
 import { Card, Tabs } from '../ui/index.jsx';
+import { solanaRecordingDemoEnabled } from '../lib/solanaRecordingDemo.js';
 import '@app/pages/WormPreviewPage.css';
 import './PointsExternalMarkets.css';
 import { WormMarketTeams } from '../components/WormSoccerRows.jsx';
 import WormFeeEstimate from '../components/WormFeeEstimate.jsx';
 import MobileMarketBuyBar from '../components/MobileMarketBuyBar.jsx';
 import WormMarketVolume from '../components/WormMarketVolume.jsx';
+import WormRecordingTrade from '../components/WormRecordingTrade.jsx';
 import WormResolvedResult from '../components/WormResolvedResult.jsx';
+import WormTradeTicker from '../components/WormTradeTicker.jsx';
 import './PointsWormMarket.css';
 
 const WormSolanaPilot = lazy(() => import('../components/WormSolanaPilot.jsx'));
@@ -55,12 +57,10 @@ function MarketChart({ id, market, lang, initialOutcome }) {
   // Worm timestamps buckets at their start. Plot each close when the bucket ends.
   const points = selectedSeries?.data.map(point => ({ ...point, t: point.t + intervalSeconds }));
   const latest = points?.at(-1);
-  const hasGaps = points?.some((point, index) => index > 0 && point.t - points[index - 1].t > intervalSeconds);
   const locale = en ? 'en-US' : 'es-MX';
   const percent = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2 });
   const formatPrice = value => percent.format(value / 100);
   const closedAt = latest && new Date(latest.t * 1000);
-  const domain = latest && priceDomain(points.map(point => point.p));
 
   return (
     <Card className="worm-chart" aria-labelledby="worm-chart-heading" aria-busy={!active}>
@@ -81,14 +81,16 @@ function MarketChart({ id, market, lang, initialOutcome }) {
       </header>
       <div className="worm-chart-body">
         {latest ? (
+          <div className="worm-chart-plot">
+          <WormTradeTicker series={[{ key: outcome, color }]} seed={id} />
           <MultiSparkline
             key={outcome} series={[{ key: outcome, label, color, data: points }]}
-            height={240} strokeWidth={2} domainMin={domain.min} domainMax={domain.max}
+            height={240} strokeWidth={1.5} domainMin={0} domainMax={100}
             showActivity={false} showLegend={false} showEndValue formatValue={formatPrice}
             inspectionLabel={en ? 'Price history. Use the arrow keys to inspect prices.' : 'Historial de precios. Usa las flechas para consultar los precios.'}
             timeZone={CHART_TIME_ZONE} timeMin={history.startTime} timeMax={history.endTime}
-            maxGapSeconds={intervalSeconds} connectGaps
           />
+          </div>
         ) : (
           <p className="worm-chart-status" role={active?.error ? 'alert' : 'status'}>
             {!active ? (en ? 'Loading odds history…' : 'Cargando historial…')
@@ -97,9 +99,8 @@ function MarketChart({ id, market, lang, initialOutcome }) {
           </p>
         )}
         <footer className="worm-chart-footer">
-          {latest && (hasGaps || selectedSeries.derived) && (
+          {latest && selectedSeries.derived && (
             <div className="worm-chart-notes">
-              {hasGaps && <small>{en ? 'Faint segments carry forward the last close.' : 'Los tramos tenues conservan el cierre anterior.'}</small>}
               {selectedSeries.derived && <small>{label} = 100% − {outcomeLabel(market, 'yes', lang)}</small>}
             </div>
           )}
@@ -300,6 +301,7 @@ function WormMarketDetail({ id, lang, onOpenLogin }) {
   const [error, setError] = useState('');
   const [tradeSide, setTradeSide] = useState('buy');
   const [tradeSelection, setTradeSelection] = useState(null);
+  const [demoBuyRequest, setDemoBuyRequest] = useState(null);
   const titleRef = useRef(null);
   const tradePanelRef = useRef(null);
   useEffect(() => {
@@ -325,10 +327,10 @@ function WormMarketDetail({ id, lang, onOpenLogin }) {
   const backToEvent = back === parent;
   const geo = card?.geoLocations[0];
   const localized = market && localizeWormMarket(market, lang);
-  const lastYes = wormLastTradeReference(card, 'yes');
-  const lastNo = wormLastTradeReference(card, 'no');
+  const lastYes = wormLastYesTrade(card);
   const open = card && market.state === 'open';
   const isDemo = market?.solanaDemo?.marketId === id;
+  const isRecording = open && solanaRecordingDemoEnabled;
   const showMobileBuyBar = isMobile && open && !error;
   const tradeOutcome = tradeSelection && tradeSelection.routeOutcome === selectedOutcome
     ? tradeSelection.outcome : selectedOutcome ?? 'yes';
@@ -391,10 +393,9 @@ function WormMarketDetail({ id, lang, onOpenLogin }) {
                   <h2 id="worm-facts-heading">{en ? 'Market details' : 'Datos del mercado'}</h2>
                   <dl>
                     <WormMarketSchedule market={market} lang={lang} />
-                    {lastYes && lastNo && (
+                    {lastYes != null && (
                       <div><dt>{en ? 'Last-trade reference' : 'Referencia de la última operación'}</dt>
-                        <dd>{outcomeLabel(localized, 'yes', lang)} {odds(lastYes.price, lang)} ·{' '}
-                          {outcomeLabel(localized, 'no', lang)} {odds(lastNo.price, lang)} ({en ? 'implied' : 'implícito'})</dd></div>
+                        <dd>{outcomeLabel(localized, 'yes', lang)} {odds(lastYes, lang)}</dd></div>
                     )}
                     {market.provider && <div><dt>{en ? 'Default venue' : 'Plataforma predeterminada'}</dt>
                       <dd>{market.provider}</dd></div>}
@@ -404,15 +405,18 @@ function WormMarketDetail({ id, lang, onOpenLogin }) {
             )}
           </div>
           <aside className="external-detail-secondary worm-market-sidebar" aria-label={en ? 'Market actions and rules' : 'Operaciones y reglas del mercado'}>
-            {(open || isDemo) && (
+            {(open || (isDemo && !solanaRecordingDemoEnabled)) && (
               <section className="external-panel worm-trade-rail" ref={tradePanelRef} tabIndex={-1} aria-label={tradeLabel}>
-                {open && <WormFeeEstimate marketId={id} lang={lang}
+                {open && !isDemo && !isRecording && <WormFeeEstimate marketId={id} lang={lang}
                   side={tradeSide} onSideChange={setTradeSide} outcome={tradeOutcome} onOutcomeChange={chooseTradeOutcome}
                   outcomes={tradeOutcomes} />}
-                {isDemo && (
+                {isRecording && <WormRecordingTrade market={localized} lang={lang} quotes={quotes}
+                  side={tradeSide} onSide={setTradeSide} outcome={tradeOutcome} onOutcome={chooseTradeOutcome} onOpenLogin={onOpenLogin} />}
+                {isDemo && !solanaRecordingDemoEnabled && (
                   <Suspense fallback={null}>
                     <WormSolanaPilot marketId={id} lang={lang} onOpenLogin={onOpenLogin}
-                      side={tradeOutcome} onSideChange={chooseTradeOutcome} />
+                      side={tradeOutcome} onSideChange={chooseTradeOutcome} outcomes={tradeOutcomes}
+                      title={card?.displayTitle || card?.title} buyRequest={demoBuyRequest} />
                   </Suspense>
                 )}
               </section>
@@ -426,11 +430,15 @@ function WormMarketDetail({ id, lang, onOpenLogin }) {
       )}
       {showMobileBuyBar && (
         <MobileMarketBuyBar tradePanelRef={tradePanelRef}
-          label={en ? 'Estimate a purchase' : 'Estimar una compra'}
+          label={isRecording ? tradeLabel : isDemo ? (en ? 'Buy' : 'Comprar') : (en ? 'Estimate a purchase' : 'Estimar una compra')}
           outcomes={tradeOutcomes.map(option => ({
             label: option.label,
             percent: option.buyPrice == null ? null : Math.round(option.buyPrice * 100),
-            onBuy: () => openBuyEstimate(option.side),
+            onBuy: () => {
+              if (isRecording) openBuyEstimate(option.side);
+              else if (isDemo) setDemoBuyRequest({ side: option.side });
+              else openBuyEstimate(option.side);
+            },
           }))} />
       )}
     </main>

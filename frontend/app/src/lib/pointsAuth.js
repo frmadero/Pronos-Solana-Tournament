@@ -87,6 +87,44 @@ async function submitOtpVerification(request) {
   return data;
 }
 
+export const solanaWalletEnrollmentEnabled = import.meta.env.BASE_URL === '/solana/'
+  && import.meta.env.VITE_WORM_SOLANA_WALLET_ENROLLMENT_ENABLED === 'true';
+const solanaWalletEnrollmentPurpose = 'solana_wallet_enrollment';
+
+export async function initSolanaWalletEnrollment(email) {
+  if (!solanaWalletEnrollmentEnabled) throw new Error('tournament_enrollment_unavailable');
+  const { ok, data, status } = await postJson('/api/points/auth/init-otp', {
+    email,
+    purpose: solanaWalletEnrollmentPurpose,
+  });
+  if (!ok) {
+    const error = new Error(data?.error || `HTTP ${status}`);
+    error.code = data?.error;
+    throw error;
+  }
+  const { otpId, suborgId, otpEncryptionTargetBundle, enrollmentPublicKey } = data;
+  if (!otpId || !suborgId || !otpEncryptionTargetBundle || !/^0[23][a-f0-9]{64}$/i.test(enrollmentPublicKey)) {
+    throw new Error('tournament_otp_challenge_invalid');
+  }
+  return { otpId, suborgId, otpEncryptionTargetBundle, enrollmentPublicKey };
+}
+
+export async function approveSolanaWalletEnrollment({ email, code, otpId, suborgId, otpEncryptionTargetBundle, enrollmentPublicKey }) {
+  if (!solanaWalletEnrollmentEnabled) throw new Error('tournament_enrollment_unavailable');
+  const { proveEncryptedPointsOtp } = await import('./pointsEncryptedOtp.js');
+  const { data } = await proveEncryptedPointsOtp(
+    { email, code, otpId, suborgId, otpEncryptionTargetBundle },
+    {
+      submit: request => submitOtpVerification({ ...request, purpose: solanaWalletEnrollmentPurpose }),
+      sessionPublicKey: enrollmentPublicKey,
+    },
+  );
+  if (!data.ok || !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(data.solanaAddress)) {
+    throw new Error('solana_wallet_not_confirmed');
+  }
+  return data;
+}
+
 export async function verifyOtp({ otpId, suborgId, code, email, otpEncryptionTargetBundle }) {
   const idb = await getIdbClient();
   if (otpEncryptionTargetBundle !== undefined) {
@@ -133,16 +171,16 @@ export async function setUsername(username) {
   return data; // { ok, username }
 }
 
-// Shared referrer stash helpers — duplicated lightly here so the module
-// doesn't need to pull in the components file (keeps auth lib tree-shakeable).
-const REFERRER_KEY = 'pronos-points-pending-referrer';
+export const POINTS_REFERRER_KEY = import.meta.env.BASE_URL === '/solana/'
+  ? 'pronos-solana-pending-referrer'
+  : 'pronos-points-pending-referrer';
 
 function readPendingReferrer() {
-  try { return localStorage.getItem(REFERRER_KEY); } catch { return null; }
+  try { return localStorage.getItem(POINTS_REFERRER_KEY); } catch { return null; }
 }
 
 function clearPendingReferrer() {
-  try { localStorage.removeItem(REFERRER_KEY); } catch { /* ignore */ }
+  try { localStorage.removeItem(POINTS_REFERRER_KEY); } catch { /* ignore */ }
 }
 
 export async function fetchMe() {
@@ -152,6 +190,9 @@ export async function fetchMe() {
 
 export async function logout() {
   await postJson('/api/points/auth/logout', {});
+  if (import.meta.env.BASE_URL === '/solana/') {
+    try { await getBrowser().logout(); } catch { /* browser storage unavailable */ }
+  }
   try {
     const idb = await getIdbClient();
     await idb.clear();
@@ -208,8 +249,12 @@ function pointsSolanaOwnerClient(suborgId) {
   }));
 }
 
+// Buyers trade from their Pronos (Turnkey) account; there is no "connect a wallet" step.
+// External browser wallets stay only for the localhost smoke test, which mocks one.
+export const pointsSolanaExternalWalletsForTests = import.meta.env?.VITE_WORM_PILOT_EXTERNAL_WALLETS === 'true';
 export const pointsSolanaWalletEnabled = import.meta.env?.VITE_WORM_PREVIEW_ENABLED === 'true'
-  && import.meta.env.VITE_WORM_SOLANA_WALLET_ENABLED === 'true';
+  && (import.meta.env.VITE_WORM_SOLANA_WALLET_ENABLED === 'true' || !pointsSolanaExternalWalletsForTests);
+export const pointsSolanaWalletRequiresEnrollment = import.meta.env.BASE_URL === '/solana/';
 
 async function pointsSolanaWallet({ suborgId, ethereumAddress }, enable = false) {
   const client = await pointsSolanaOwnerClient(suborgId);
@@ -220,20 +265,30 @@ async function pointsSolanaWallet({ suborgId, ethereumAddress }, enable = false)
   return lookup();
 }
 
-export function findPointsSolanaWallet(user) {
+export async function findPointsSolanaWallet(user) {
+  if (pointsSolanaWalletRequiresEnrollment) {
+    if (!user.solanaAddress) return null;
+    await pointsSolanaOwnerClient(user.suborgId);
+    return user.solanaAddress;
+  }
   return pointsSolanaWallet(user);
 }
 
 export function enablePointsSolanaWallet(user) {
   if (!pointsSolanaWalletEnabled) throw new Error('worm_solana_wallet_disabled');
+  if (pointsSolanaWalletRequiresEnrollment) throw Object.assign(new Error('embedded_wallet_not_enrolled'), {
+    code: 'embedded_wallet_not_enrolled',
+  });
   return pointsSolanaWallet(user, true);
 }
 
-export async function signPointsSolanaTransaction({ suborgId, ethereumAddress }, address, transaction) {
+export async function signPointsSolanaTransaction({ suborgId, ethereumAddress, solanaAddress }, address, transaction) {
   if (!pointsSolanaWalletEnabled) throw new Error('worm_solana_wallet_disabled');
   const { signPointsSolanaWalletTransaction } = await import('./pointsSolanaSigner.js');
   const client = await pointsSolanaOwnerClient(suborgId);
-  return signPointsSolanaWalletTransaction({ client, organizationId: suborgId, ethereumAddress, address, transaction });
+  const enrolledAddress = pointsSolanaWalletRequiresEnrollment ? solanaAddress ?? null : undefined;
+  return signPointsSolanaWalletTransaction({ client, organizationId: suborgId, ethereumAddress,
+    address, enrolledAddress, transaction });
 }
 
 export async function signPointsWalletTypedData({ address, suborgId, payload }) {
@@ -259,7 +314,13 @@ export async function signPointsWalletTypedData({ address, suborgId, payload }) 
 // ─── React context ──────────────────────────────────────────────────────────
 const AuthContext = createContext(null);
 
-export function PointsAuthProvider({ children }) {
+const signedOut = { loading: false, authenticated: false, user: null, error: null };
+const recordingAuth = {
+  ...signedOut,
+  refresh: async () => {},
+};
+
+export function PointsAuthProvider({ children, enabled = true }) {
   const [state, setState] = useState({
     loading: true,
     authenticated: false,
@@ -285,6 +346,7 @@ export function PointsAuthProvider({ children }) {
             phoneRequired: !!me.phoneRequired,
             apiBlockedAt: me.apiBlockedAt || null,
             walletAddress: me.walletAddress,
+            ...(pointsSolanaWalletRequiresEnrollment && { solanaAddress: me.solanaAddress || null }),
             balance: Number(me.balance || 0),
             needsUsername: !!me.needsUsername,
           },
@@ -299,8 +361,8 @@ export function PointsAuthProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    refresh();
-  }, [refresh]);
+    if (enabled) refresh();
+  }, [enabled, refresh]);
 
   const value = {
     ...state,
@@ -314,7 +376,7 @@ export function PointsAuthProvider({ children }) {
     },
   };
 
-  return React.createElement(AuthContext.Provider, { value }, children);
+  return React.createElement(AuthContext.Provider, { value: enabled ? value : recordingAuth }, children);
 }
 
 export function usePointsAuth() {

@@ -26,6 +26,8 @@ import PointsIntroModal, { hasSeenIntro } from './components/PointsIntroModal.js
 import { trackPublicityConversion, trackPublicityLanding } from './lib/pointsApi.js';
 import { isVideoDemoActive } from './demo/demoFlag.js';
 import { usePointsExecution } from './lib/PointsExecution.jsx';
+import { solanaRecordingDemoEnabled } from './lib/solanaRecordingDemo.js';
+import { SolanaRecordingSessionProvider } from './lib/solanaRecordingSession.jsx';
 import { WORM_CATALOG_PATH, WORM_EVENT_PATH, WORM_OSCARS_PATH, WORM_SPORTS_EVENT_PATH, WORM_WEATHER_CITY_PATH } from '@app/lib/wormRoutes.js';
 
 const PointsHome = lazy(() => import('./pages/PointsHome.jsx'));
@@ -60,7 +62,9 @@ const PrivacyPolicy = lazy(() => import('@app/pages/PrivacyPolicy.jsx'));
 const TermsOfService = lazy(() => import('@app/pages/TermsOfService.jsx'));
 const TeamSearchPage = lazy(() => import('@app/pages/TeamSearchPage.jsx'));
 const TeamProfilePage = lazy(() => import('@app/pages/TeamProfilePage.jsx'));
-const PointsPortfolio = lazy(() => import('./pages/PointsPortfolio.jsx'));
+const PointsPortfolio = solanaRecordingDemoEnabled
+  ? lazy(() => import('./pages/SolanaRecordingPortfolio.jsx'))
+  : lazy(() => import('./pages/PointsPortfolio.jsx'));
 const PointsStocks = lazy(() => import('./pages/PointsStocks.jsx'));
 const PointsStockDetail = lazy(() => import('./pages/PointsStockDetail.jsx'));
 const StockLiveTicker = lazy(() => import('./components/StockLiveTicker.jsx'));
@@ -82,6 +86,9 @@ const VideoDemoGate = lazy(() => import('./demo/VideoDemoGate.jsx'));
 const PointsDemoGate = lazy(() => import('./demo/PointsDemoGate.jsx'));
 const DemoControlPanel = lazy(() => import('./demo/DemoControlPanel.jsx'));
 const IS_SOLANA_BUILD = import.meta.env.BASE_URL === '/solana/';
+const SolanaRecordingDemo = solanaRecordingDemoEnabled
+  ? lazy(() => import('./components/SolanaRecordingDemo.jsx'))
+  : null;
 
 const IS_VIDEO_GATE = typeof window !== 'undefined'
   && /\/points\/video\/?$/.test(window.location.pathname);
@@ -276,16 +283,23 @@ export default function App() {
     );
   }
 
-  return <PointsAppChrome pathname={pathname} basename={basename} />;
+  const chrome = <PointsAppChrome basename={basename} />;
+  return SolanaRecordingDemo ? <SolanaRecordingSessionProvider>{chrome}</SolanaRecordingSessionProvider> : chrome;
 }
 
-function PointsAppChrome({ pathname, basename }) {
+function PointsAppChrome({ basename }) {
   const { authenticated, user, loading } = usePointsAuth();
   const execution = usePointsExecution();
   const [loginOpen, setLoginOpen] = useState(false);
+  const [recordingPanel, setRecordingPanel] = useState(null);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
   const [introOpen, setIntroOpen] = useState(false);
   const publicityConversionUsernameRef = useRef(null);
+  const openLogin = useCallback(() => {
+    if (SolanaRecordingDemo) setRecordingPanel('login');
+    else setLoginOpen(true);
+  }, []);
+  const openWallet = useCallback(() => setRecordingPanel('wallet'), []);
 
   // Intro pitch for logged-out first-time visitors — the copy that used to
   // be the home hero. Gated on auth having RESOLVED (`!loading`), otherwise
@@ -307,10 +321,10 @@ function PointsAppChrome({ pathname, basename }) {
     if (loading) return;
     if (typeof window === 'undefined') return;
     if (!shouldOpenSignupFromSearch(window.location.search)) return;
-    if (!authenticated) setLoginOpen(true);
+    if (!authenticated) openLogin();
     const cleanUrl = cleanSignupUrl(window.location.pathname, window.location.search);
     window.history.replaceState(null, '', cleanUrl || import.meta.env.BASE_URL);
-  }, [loading, authenticated]);
+  }, [loading, authenticated, openLogin]);
 
   // Track whether we saw `needsUsername: true` in this session so we know
   // the user just claimed their username (vs. already had one on mount).
@@ -343,17 +357,17 @@ function PointsAppChrome({ pathname, basename }) {
   }, [loading, authenticated, user?.needsUsername, user?.username]);
 
   useEffect(() => {
-    if (loading || !authenticated || user?.needsUsername || !user?.username) return;
+    if (IS_SOLANA_BUILD || loading || !authenticated || user?.needsUsername || !user?.username) return;
     if (publicityConversionUsernameRef.current === user.username) return;
     publicityConversionUsernameRef.current = user.username;
     trackPublicityConversion().catch(() => {});
   }, [loading, authenticated, user?.needsUsername, user?.username]);
 
   const adminList = parseAdminList();
-  const isAdmin = !!user?.username && adminList.includes(user.username.toLowerCase());
+  const isAdmin = !IS_SOLANA_BUILD && !!user?.username && adminList.includes(user.username.toLowerCase());
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (IS_SOLANA_BUILD || typeof window === 'undefined') return;
     const source = publicitySourceFromHash(window.location.hash)
       || publicitySourceFromSearch(window.location.search);
     if (!source) return;
@@ -382,15 +396,24 @@ function PointsAppChrome({ pathname, basename }) {
 
   return (
     <BrowserRouter basename={basename}>
-      <PointsSiteTimeTracker enabled={authenticated && !!user?.username} />
+      <PointsSiteTimeTracker enabled={!IS_SOLANA_BUILD && authenticated && !!user?.username} />
       <Shell
-        onOpenLogin={() => setLoginOpen(true)}
+        onOpenLogin={openLogin}
+        onOpenWallet={SolanaRecordingDemo ? openWallet : undefined}
         isAdmin={isAdmin}
+        recordingBanner={SolanaRecordingDemo && (
+          <Suspense fallback={null}>
+            <SolanaRecordingDemo
+              panel={recordingPanel}
+              onClose={() => setRecordingPanel(null)}
+            />
+          </Suspense>
+        )}
       />
-      <PointsLoginModal
+      {!SolanaRecordingDemo && <PointsLoginModal
         open={loginOpen}
         onClose={() => setLoginOpen(false)}
-      />
+      />}
       {execution.mode !== 'onchain' && <PointsWelcomeModal
         open={welcomeOpen}
         username={user?.username}
@@ -399,7 +422,7 @@ function PointsAppChrome({ pathname, basename }) {
       {execution.mode !== 'onchain' && <PointsIntroModal
         open={introOpen}
         onClose={() => setIntroOpen(false)}
-        onCreateAccount={() => setLoginOpen(true)}
+        onCreateAccount={openLogin}
       />}
       {!IS_SOLANA_BUILD && isVideoDemoActive() && (
         <Suspense fallback={null}>
@@ -412,7 +435,7 @@ function PointsAppChrome({ pathname, basename }) {
 
 // Separate component so it has access to the router hooks (useLocation).
 // Renders the ticker only on the Home page to match the landing's layout.
-function Shell({ onOpenLogin, isAdmin }) {
+function Shell({ onOpenLogin, onOpenWallet, isAdmin, recordingBanner }) {
   const location = useLocation();
   const execution = usePointsExecution();
   const path = location.pathname;
@@ -437,7 +460,8 @@ function Shell({ onOpenLogin, isAdmin }) {
     <div className={showBottomNav ? 'points-app-with-bottom-nav' : undefined}>
       {isHome && execution.mode !== 'onchain' && <PointsTicker />}
       {execution.mode !== 'onchain' && path.startsWith('/stocks') && <Suspense fallback={null}><StockLiveTicker /></Suspense>}
-      <PointsNav onOpenLogin={onOpenLogin} isAdmin={isAdmin} isAdminWorkspace={isAdminWorkspace} showBottomNav={showBottomNav} />
+      <PointsNav onOpenLogin={onOpenLogin} onOpenWallet={onOpenWallet} isAdmin={isAdmin} isAdminWorkspace={isAdminWorkspace} showBottomNav={showBottomNav} />
+      {recordingBanner}
       <PendingTradeNotice />
       {showCategoryBar && <PointsCategoryBar />}
       {!isAdminWorkspace && execution.mode !== 'onchain' && <TournamentExtensionBanner />}
@@ -472,7 +496,7 @@ function Shell({ onOpenLogin, isAdmin }) {
             <Route path={`${WORM_SPORTS_EVENT_PATH}/:eventId`} element={<PointsWormSportsEvent />} />
           )}
           {PointsWormEvent && (
-            <Route path={`${WORM_EVENT_PATH}/:eventId`} element={<PointsWormEvent />} />
+            <Route path={`${WORM_EVENT_PATH}/:eventId`} element={<PointsWormEvent onOpenLogin={onOpenLogin} />} />
           )}
           {PointsWormOscars && (
             <Route path={`${WORM_OSCARS_PATH}/:year`} element={<PointsWormOscars />} />
@@ -483,7 +507,7 @@ function Shell({ onOpenLogin, isAdmin }) {
           {PointsExternalMarkets && (
             <Route path="/external-markets/:id?" element={<PointsExternalMarkets />} />
           )}
-          <Route path="/portfolio" element={<PointsPortfolio />} />
+          <Route path="/portfolio" element={<PointsPortfolio onOpenLogin={onOpenLogin} onOpenWallet={onOpenWallet} />} />
           <Route path="/stocks" element={<PointsStocks />} />
           <Route path="/stocks/:ticker" element={<PointsStockDetail onOpenLogin={onOpenLogin} />} />
           <Route path="/torneo" element={execution.mode==='onchain'?<OnchainTournament/>:<PointsTournament />} />
@@ -500,7 +524,7 @@ function Shell({ onOpenLogin, isAdmin }) {
           <Route path="/terms"   element={<TermsOfService />} />
         </Routes>
       </Suspense>}
-      {!isAdminWorkspace && <Footer />}
+      {!isAdminWorkspace && <Footer basePath={IS_SOLANA_BUILD ? '/solana' : ''} />}
     </div>
   );
 }
