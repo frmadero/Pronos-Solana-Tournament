@@ -1,6 +1,6 @@
-# Worm Solana private pilot
+# Pronos Devnet liquidity pilot
 
-The protected tournament preview features the full December SOL event. Only the $50 child offers the replay. The catalog continues to show Worm's reference data alongside the test-only demo. The replay uses a synthetic order book, a separately reviewed simulated outcome, and test MXNP on Solana Devnet. No replay operation routes an order to Worm.
+The December SOL event supplies the context for the $50 contract rehearsal. The rehearsal uses a synthetic order book, a separately reviewed simulated outcome, and test MXNP on Solana Devnet.
 
 ## First public Devnet rehearsal
 

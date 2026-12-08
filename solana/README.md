@@ -1,9 +1,8 @@
-# Pronos × Worm tournament on Solana Devnet
+# Pronos Devnet operator guide
 
-Milestone 1 of the Worm Solana roadmap: one reviewed binary child, two prefunded test
-wallets, and a co-signed buy → finalize → claim loop in **test MXNP on Devnet**.
-Buys are simulated positions. They send zero orders or fees to Worm and leave Worm's
-book and the displayed reference odds unchanged.
+The pilot runs a co-signed buy, finalize and claim sequence for one reviewed binary market
+with two prefunded wallets. The program records test positions and pays claims in **test MXNP
+on Solana Devnet**. The rehearsal replays reference prices and uses a simulated outcome.
 
 | Path | What it is |
 | --- | --- |
@@ -17,7 +16,7 @@ book and the displayed reference odds unchanged.
 ## Program rules
 
 - Test MXNP and shares use 6 decimals. One share pays at most 1 test MXNP. Payout vectors use
-  Polymarket's 1,000,000 scale. Only 1/0 results are accepted for the demo.
+  a 1,000,000 scale. The demo accepts binary payouts of 1 or 0.
 - `buy` needs the buyer **and** the quote authority to sign the same transaction. The quote ID
   becomes a never-closed `QuoteReceipt` PDA, so a quote fills once. The program checks cutoff,
   expiry, side, the pinned reviewed-record digest, `fee == ceil(notional × fee_bps / 10,000)`,
@@ -76,7 +75,7 @@ solana program deploy target/deploy/pronos_tournament.so \
 cd client && npm ci
 node bin/rehearsal.mjs keys        # Check the expected signer files in the private rehearsal directory.
 # A separate Devnet program ID may generate its own rehearsal signers.
-node bin/rehearsal.mjs review --reviewer <name> --condition 0x<polymarket condition> \
+node bin/rehearsal.mjs review --reviewer <name> --condition <condition-id> \
   --outcomes "<outcome 0>|<outcome 1>" --yes-index <0|1> --payouts <a>,<b> --kickoff <ISO time>
 node bin/rehearsal.mjs run --cutoff-minutes 5
 ```
@@ -110,9 +109,8 @@ new `--operation-id`. Reuse the same ID when retrying that manual action.
 
 ## SOL $50 tournament rehearsal
 
-The Preview features the full SOL event. The rehearsal is pinned to its $50 child
-and verifies the live Worm and Polymarket IDs and YES/NO mapping. The live
-market is still open, so the rehearsal uses a synthetic book and a separately
+The rehearsal targets the $50 contract within the full SOL event. It verifies the upstream
+market and condition IDs and the YES/NO mapping. It uses a synthetic book and a separately
 labeled simulated winner, with test MXNP only.
 
 With the authorized role key files in `PRONOS_REHEARSAL_DIR/keys`, run
@@ -135,12 +133,10 @@ that step after the fact. Retain the journal for recovery review.
 
 ## Browser rehearsal
 
-The browser recording uses a protected preview configured separately from this repository.
-Run the local Solana and client tests above to verify the standalone implementation.
+Run `npm run demo` from the repository root for the local browser walkthrough. See the
+[hackathon guide](../HACKATHON.md#try-the-standalone-demo) for the walkthrough steps.
 
 ## Live-data pilot
 
-The hosted demo intentionally uses a synthetic book. See [PILOT.md](PILOT.md)
-for live market screening, settlement evidence, finalized capture and
-cutoff standings. Embedded Turnkey, fee sponsorship and participant-season
-operations still need their own implementation and verification.
+See [PILOT.md](PILOT.md) for live market screening, settlement evidence, finalized capture
+and cutoff standings.

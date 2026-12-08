@@ -239,7 +239,7 @@ export default function WorldCupPage({ onOpenLogin }) {
             fontFamily: 'var(--font-display)', fontSize: 'clamp(34px, 5vw, 54px)',
             letterSpacing: '0.03em', color: 'var(--text-primary)', marginBottom: 12, lineHeight: 1.05,
           }}>
-            El torneo sobre el que todo el mundo va a apostar
+            Pronostica los resultados del Mundial
           </h1>
           <p style={{
             fontFamily: 'var(--font-body)', fontSize: 15, color: 'var(--text-secondary)',

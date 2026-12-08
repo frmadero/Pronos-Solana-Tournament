@@ -339,7 +339,7 @@ function buildDemoNewsItems(state, now = Date.now()) {
     item({
       id: 'gira-latina',
       sourceId: 'gold-derby',
-      title: 'Nueva gira latina dispara apuestas sobre sedes y fechas de estadio',
+      title: 'Nueva gira latina dispara pronósticos sobre sedes y fechas de estadio',
       summary: 'La industria del entretenimiento sigue buscando señales en anuncios de promotores, preventas y bloqueos de agenda.',
       categories: ['farandula', 'cultura'],
       ageMinutes: 138,

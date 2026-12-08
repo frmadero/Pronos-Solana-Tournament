@@ -1,14 +1,14 @@
-# Pronos-Solana-Tournament
+# Pronos on Solana
 
-Start with [the hackathon guide](HACKATHON.md) for what we built, how to run the tests, and the Devnet transaction receipts.
+The hackathon submission includes two demo videos. The [hackathon guide](HACKATHON.md)
+includes the walkthrough and Devnet transaction receipts.
 
-A Spanish-first prediction-market demo using Worm market data and Solana Devnet.
-The commit history starts with the existing Pronos app and records the tournament milestones from December 1–8, 2026.
+Pronos is a Spanish-first prediction market for Latin America. This hackathon entry demonstrates
+market discovery, trading and a Solana Devnet liquidity pilot. Our next milestone is an on-chain
+order book that matches users with one another. The planned Solana launch settles trades in USDC
+and displays amounts in Mexican pesos (MXN).
 
-The submission includes the application source, Solana program, test fixtures, and rehearsal tooling.
-The browser recording mode uses a protected preview with separate environment configuration.
-
-## Try the local demo
+## Run the demo
 
 With Node.js 22 or newer and npm installed, run this from the repository root.
 
@@ -16,7 +16,5 @@ With Node.js 22 or newer and npm installed, run this from the repository root.
 npm run demo
 ```
 
-Open the printed `/solana/` address, usually `http://127.0.0.1:4173/solana/`. The command installs the
-frontend dependencies and starts the app and its local API. Choose **Iniciar sesión** and then **Entrar
-a la demo** to use a sample account without credentials. The app uses sample market data and simulates
-wallet approval, funding, trading and SPEI withdrawals. See the [walkthrough](HACKATHON.md#try-the-standalone-demo).
+Open the printed `/solana/` address and choose **Iniciar sesión** and then **Entrar a la demo**.
+The walkthrough runs with sample accounts, prices and balances.

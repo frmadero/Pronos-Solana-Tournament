@@ -1,196 +1,80 @@
-# Pronos × Worm on Solana Devnet
+# Pronos on Solana
 
-Submission for the Solana **Perps & Prediction Markets** hackathon (build window December 1–8, 2026).
-The submission is on `main`. Its history starts with the pre-hackathon Pronos app and groups the
-December 1–8 work into reviewable checkpoints. Each checkpoint records the original Pronos commit
-and date. The last source checkpoint is `6ab153aa00a76ab6f3c7fbb7559cdbb901c75539` on
-`worm-tournament`, including PR #35.
+Both demo videos are available in our Solana Perps and Prediction Markets hackathon submission.
 
-## In one paragraph
+Pronos makes prediction markets accessible to Latin American users with a Spanish interface and prices
+shown in Mexican pesos (MXN). Solana gives us low-cost transactions for small positions and verifiable
+trade and payout receipts. Our next milestone is an on-chain order book that matches users with one another.
 
-Pronos is a Spanish-first prediction market for Latin America. Users sign in with an email,
-get an embedded Turnkey wallet, and trade in pesos (test MXNP here, MXNB in production)
-instead of USDC. During the hackathon we brought the live market catalog of
-[Worm](https://worm.wtf), a Solana prediction market, into Pronos, and built a Solana program that lets
-Pronos users take positions on those markets. Live quotes mirror Worm's order book. Buys,
-settlement and claims execute on **Solana Devnet** against a Pronos-owned vault. We provisioned
-**211 Devnet market accounts** for the catalog. The on-chain evidence below covers a complete
-$50 SOL rehearsal through the operator CLI, with a simulated settlement.
-
-## Seamless by design: pesos in, Solana underneath
-
-Our users should never have to know they are on Solana. The target flow is:
-
-1. Sign in with an email. Turnkey creates a Solana wallet in the background, with no seed phrase.
-2. Tap **Add pesos with Apple Pay** (or card or SPEI). An on-ramp partner takes the pesos and sends a
-   peso stablecoin to that wallet.
-3. Trade. The user sees prices and balances in pesos; every buy and claim is a Solana transaction.
-
-The Devnet panel on each market includes a **sandbox on-ramp** that walks through steps 2 and 3:
-amount in pesos, an Apple Pay confirmation, the conversion to a peso stablecoin, and the deposit into
-the user's Pronos Solana wallet, with a "What happened on Solana" view that shows the wallet address.
-The sandbox charges nothing and moves no tokens; the wallet's test MXNP is prefunded by the demo
-operator. We are in talks with Mexican on/off-ramp providers to replace the sandbox with a live
-partner sandbox and then production rails.
-
-## The model: mirror pricing, Solana execution
-
-```text
-Worm order book (api.worm.wtf)          Pronos API                          Solana Devnet
-  live asks, at most 5 s old   ──►  quote: price + 5% fee,   ──►  buy: buyer AND Pronos quote key sign
-                                    signed by the quote key,       one tx; quote ID becomes a receipt
-                                    pinned to the market record    PDA, so a quote fills at most once
-                                                                         │
-                            Verified settlement input ─► finalize ─► claim from vault
-```
-
-- **Pricing is mirrored.** A quote reads the live Worm book for the requested side and size.
-  Pronos sends **no orders to Worm** and does not move Worm's book. The Pronos vault is the
-  counterparty.
-- **Execution is on-chain.** The Anchor program checks the co-signature, quote expiry, trading cutoff,
-  fee math, wallet and side caps and the pinned market-record digest. After every buy it checks
-  that the vault still covers the worst-case payout of every open market. Payouts are 1/0 per share.
-- **Next step: our own on-chain order book.** Mirroring gives deep, real prices from day one.
-  When Pronos launches on Solana, matched user-to-user orders replace the vault as counterparty.
-  Showing Devnet fills on the price chart is planned for the same release.
-
-## How to read the demo and the Devnet receipts
-
-The protected recording flow in `/solana` rehearses wallet approval, identity verification,
-Apple Pay funding, trading, portfolio, and SPEI withdrawal with simulated balances. Use synthetic
-identity data in rehearsal. An optional Dynerox Stage request supplies an FX estimate. The demo
-uses that estimate for display and simulates the transfer.
-
-The Devnet receipts below document a separate operator CLI run. The transactions settled on
-Devnet with test tokens, a synthetic replay quote, and a simulated market outcome. The browser
-recording is a walkthrough of the user experience.
-
-## On-chain evidence (Solana Devnet)
-
-| What | Link |
-| --- | --- |
-| Program `pronos_tournament` | [`FRpkfFXX…GJAAJ`](https://explorer.solana.com/address/FRpkfFXXLHqiqX7gXjcUqbbnLFfVYkyjkTFy8ZaGJAAJ?cluster=devnet) |
-| Program deploy | [`2cYi9P2V…mawXc`](https://explorer.solana.com/tx/2cYi9P2VtyS3EPGa2tuW2ZhtgneEbTEkFfmEEp2raDcBEGJrQGmmdtN3oVbfUM9zj5eKbuCqr9QZL4UC1wNmawXc?cluster=devnet) |
-| Config PDA | [`AEfUUYQk…qFXpf`](https://explorer.solana.com/address/AEfUUYQkRowFsDRSfni2dgNfeeLFWqgQk1t2FM1qFXpf?cluster=devnet) |
-| Vault PDA (test MXNP) | [`HH2HBcqG…MiSY`](https://explorer.solana.com/address/HH2HBcqGvKvmP1mXPZhB2xRpXX7PwPFjNLs3GD2wMiSY?cluster=devnet) |
-| Test MXNP mint | [`HaVFXxGT…bCNx`](https://explorer.solana.com/address/HaVFXxGTQcSrVS3KvQVm8eR6oJU4w5DC7xFvS15PbCNx?cluster=devnet) |
-
-### Full loop: SOL $50 market, cycle 1051 (December 5)
-
-Two wallets bought opposite sides using synthetic replay quotes co-signed by Pronos and then
-claimed after finalization. The operator CLI submitted the buys and claims. Settlement used a
-**simulated** YES result because the source market was still open. Receipts are in
-[`solana/rehearsal/runs/devnet-sol50-cycle1051-2026-12-05.json`](solana/rehearsal/runs/devnet-sol50-cycle1051-2026-12-05.json).
-
-| Step | Detail | Transaction |
-| --- | --- | --- |
-| Create market | Worm child `FMNY1DZr…` (will SOL dip to $50?) | [`GnmaHq2n…`](https://explorer.solana.com/tx/GnmaHq2ncYoX7eSV3rwg29wnT1Hzj83pGMbX7grUqVuNPgHBTnnLc86NTDz2XAzb5Hg8sCBxyEd2x9G7svMktKh?cluster=devnet) |
-| Buy A | 100 YES for 77.70 test MXNP | [`4DKykmZY…`](https://explorer.solana.com/tx/4DKykmZYwpNvzmBtqbAsZCH7XLNPgpQzHTKUzJoJT77if2AhhFBEtSWQFxPqgUbjMduarazXsbWcqAsebYrfmznt?cluster=devnet) |
-| Buy B | 100 NO for 28.35 test MXNP | [`4DGjamzk…`](https://explorer.solana.com/tx/4DGjamzkB5K7fmBGCjM7PkRrirDw53b5jaTxiPu8JTeu9bPV9wnGbRqdpefAFc5As9XKEHch8GWXxk82Kpf46LNc?cluster=devnet) |
-| Finalize | Payout [1, 0], YES wins (simulated) | [`i2SwYT1J…`](https://explorer.solana.com/tx/i2SwYT1J8victZtN6Yv61MZQYTmP4B2ri9XeEqkzkjqLjHdGqXrS4nJgn2F8GRJST5cb1fcd1pY3vtL7naczT76?cluster=devnet) |
-| Claim A | 100.00 test MXNP | [`3m8wV9qL…`](https://explorer.solana.com/tx/3m8wV9qL9Wo92M5vXNiJC4yp5kaTMaVH3ajD9GRQFL93YvaR55y88Brep1qvJjCswkZggdvMVyrdQxNmUBXsJVMD?cluster=devnet) |
-| Claim B | 0.00 (losing side) | [`4GEHmayk…`](https://explorer.solana.com/tx/4GEHmayk3PjhnGovtbWNbQB46kCfuMeSfiedAFZkUvXxACvRAz1ufkYEsBAWpehTa3B8WpoqSA85ECMsWZQmjVq3?cluster=devnet) |
-
-Reconciliation passed. Positions and payouts rebuilt from finalized transactions match the chain state.
-
-### Catalog: 211 provisioned market accounts (cycle 3000, December 7)
-
-Each selected binary Worm market mapped to Polymarket has its own Devnet account on the same
-program and vault. The account history shows provisioning. A full catalog buy-to-claim run remains unverified.
-The full list, with each record's digest, is committed in
-[`frontend/api/_lib/worm-devnet-catalog.data.js`](frontend/api/_lib/worm-devnet-catalog.data.js).
-Markets were skipped when they had no Polymarket settlement venue, no live book, an unclear YES/NO mapping,
-or too little time before cutoff, or when Worm's API did not return them
-([`devnet-catalog-excluded.json`](solana/rehearsal/runs/devnet-catalog-excluded.json)).
-The **History** tab of each account shows its `create_market` transaction. A few examples:
-
-| Market | Recorded Devnet cutoff (UTC) | Devnet market account |
-| --- | --- | --- |
-| Will Broadcom (AVGO) beat quarterly earnings? | Dec 9, 21:45 | [`LSSGpD2q…`](https://explorer.solana.com/address/LSSGpD2qhz9pRe7FYtJjxnUbUzRVibSMaxLs225JVC2?cluster=devnet) |
-| Rangers vs. Red Wings | Dec 11, 23:45 | [`GrECgL6E…`](https://explorer.solana.com/address/GrECgL6Ey9WfSUrkjK2QB468Paq7wMymw6S1sW9RCurj?cluster=devnet) |
-| Heracles Almelo vs. FC Volendam: Heracles Almelo | Dec 11, 18:45 | [`HbHup5e2…`](https://explorer.solana.com/address/HbHup5e2V3EGLsrdq3vFh1f2xDLJPMAS74qeVXD79uhr?cluster=devnet) |
-| W35 Weston, FL: Cristina Rovira vs Dia Evtimova | Dec 14, 15:45 | [`Gm9LAydy…`](https://explorer.solana.com/address/Gm9LAydySUA646LAH94oZq3jRfBdjMwS1KsuFDL9Btqw?cluster=devnet) |
-
-Market account = PDA of `"market" + cycle_id (u32 LE, 3000) + sha256("worm-child:" + wormChildId)`.
-The table above was derived from the committed catalog with `solana/client/src/program.js`.
-
-## What was built during the hackathon
-
-| Area | Where |
-| --- | --- |
-| Worm catalog inside Pronos: discovery, event grouping, live books, fee previews, weather/sports/regional hubs, curation | `frontend/api/worm-preview.js`, `frontend/api/_lib/worm-public.js`, `frontend/app/points/src/components/Worm*` |
-| Solana program (Anchor 0.31.1): config, PDA vault, markets, positions, one-time quote receipts, `buy`, `finalize`, `claim`, `withdraw`, pause controls | [`solana/programs/pronos_tournament`](solana/programs/pronos_tournament) |
-| Quote engine: live Worm book → integer price, 5% fee, signed quote pinned to the market record | [`frontend/api/_lib/worm-solana-quote.js`](frontend/api/_lib/worm-solana-quote.js) |
-| Gated Devnet execution API and in-app buy/claim flow signed by the user's Turnkey Solana wallet | `frontend/api/worm-solana-demo.js`, `frontend/app/points/src/components/WormSolanaPilot.jsx` |
-| Sandbox on-ramp (Apple Pay → peso stablecoin → Pronos Solana wallet), simulated | `frontend/app/points/src/components/OnRampSandbox.jsx` |
-| Operator CLIs: rehearsal (setup, buy, finalize, claim, reconcile, proof) and catalog (build, create, fund, settle) | [`solana/client/bin`](solana/client/bin) |
-| Tests: Rust flow tests (native `solana-program-test`), JS quote and encoding vectors shared with Rust | `solana/programs/pronos_tournament/tests`, `solana/client` |
-
-Already built before the hackathon: the Pronos app (`/points` and `/mvp`), Turnkey email login and the
-Arbitrum MXNB protocol. Open-source dependencies: Anchor, `@solana/web3.js`, `@solana/spl-token`.
-
-## Why Solana
-
-- **The liquidity is already there.** Worm runs its markets on Solana. Mirroring its books means
-  Pronos users get real prices on hundreds of markets from day one. A Solana order book is the natural next step.
-- **Small tickets have to be cheap.** Tickets are 10, 50 or 100 shares, worth a few pesos to a few hundred.
-  Fees and confirmation times on Solana make that size viable.
-- **One wallet, no seed phrase.** Turnkey creates the user's Solana wallet behind an email login.
-  The user signs the buy and claim with it, never sees a seed phrase, and owns the position on-chain.
+We built and deployed an Anchor program on Devnet and built a walkthrough covering funding, trading
+and withdrawals. A funded test vault supplied liquidity for the pilot. Our planned Solana launch
+settles trades in **USDC** and displays the MXN equivalent. The Devnet rehearsal used **test MXNP**.
 
 ## Try the standalone demo
 
-Install Node.js 22 or newer with npm, clone this repository, and run `npm run demo` from the repository
-root. Open the `/solana/` address printed in the terminal. The default is `http://127.0.0.1:4173/solana/`.
-The first run downloads npm packages. After startup, the market feed and demo API run locally using the
-checked-in catalog and sample prices. The app starts without an API key, account, wallet, or funded Devnet signer.
+Run this from the repository root with Node.js 22 or newer and npm installed.
 
-1. Click **Iniciar sesión**, then **Entrar a la demo** to start a sample session.
-2. Open **Cartera de demo**, approve the simulated wallet, and choose **Agregar pesos con Apple Pay**.
-   Use a fictional name and CURP such as `DEMO000000MDFXXX00` in the identity walkthrough. Simulate the
-   ID scan, selfie, and Face ID confirmation to add a test balance.
-3. Open the featured **¿Qué precio alcanzará Solana en 2026?** market and choose **Baja a 50**. Buy or sell an
-   outcome from the regular market page, then open **Portafolio** to see your position.
-4. Open **Cartera de demo** to rehearse a SPEI withdrawal using the sample bank account. Choose
-   **Reiniciar simulación** in the wallet to start over, or press Ctrl+C in the terminal to stop the server.
-
-The local demo simulates login, identity verification, funds, trades, and transfers. Balances and trades
-persist across page reloads during a run. The separate [Devnet receipts](#on-chain-evidence-solana-devnet)
-show on-chain execution from the operator rehearsal.
-
-## Running it
-
-Run each line from the repository root.
-
-```bash
-(cd solana && cargo test -p pronos_tournament)   # program flow tests
-(cd solana/client && npm ci && npm test)          # quote math and encoding vectors
-(cd frontend && npm install && node --test api/_lib/worm-devnet-catalog.test.js)   # catalog checks
+```sh
+npm run demo
 ```
 
-Build and deployment notes (Agave 4.4.2, `cargo build-sbf --arch v3`, because Devnet only accepts sBPF v3),
-rehearsal commands and the hosted Preview setup are in [`solana/README.md`](solana/README.md).
+Open the printed `/solana/` address, usually `http://127.0.0.1:4173/solana/`. The command installs the
+frontend dependencies. The walkthrough uses a sample account, prices and balances.
 
-To compile the Solana frontend, run `cd frontend/app && npm install && npm run build:solana`.
-The hosted rehearsal uses separate environment configuration. Only allowlisted Devnet wallets can buy.
-A fresh hosted Turnkey buy and claim remains unverified.
+1. Choose **Iniciar sesión** and **Entrar a la demo**.
+2. Open **Cartera de demo**, approve the sample wallet and choose **Agregar pesos con Apple Pay**.
+   Use a fictional name and CURP such as `DEMO000000MDFXXX00` in the identity walkthrough.
+3. Open **¿Qué precio alcanzará Solana en 2026?** and choose **Baja a 50**. Buy or sell an outcome on
+   the market page. Open **Portafolio** to review your position.
+4. Open **Cartera de demo** and try the SPEI withdrawal using the sample account. Select
+   **Reiniciar simulación** to repeat the walkthrough.
 
-To run the browser checks, install the bundled Chromium headless shell. With the local demo already
-running, execute the standalone walkthrough from another terminal. Pass the printed origin as the last
-argument if the port differs from the default.
+## On-chain evidence (Solana Devnet)
 
-```bash
-(cd frontend/app && npx playwright install --only-shell chromium)
-node frontend/app/tests/solana-judge.browser.mjs
-(cd solana/client && npm ci)
-WORM_PILOT_BUILD_TARGET=solana npm --prefix frontend/app run test:worm-solana-browser
+The operator CLI ran a two-wallet buy, finalize and claim sequence on the $50 SOL market in cycle 1051.
+Both wallets used test MXNP. The market used a replay quote and a simulated YES result. Post-run
+reconciliation matched positions and payouts to the finalized transactions.
+
+| Step | Evidence |
+| --- | --- |
+| Deployed program | [`FRpkfFXX…GJAAJ`](https://explorer.solana.com/address/FRpkfFXXLHqiqX7gXjcUqbbnLFfVYkyjkTFy8ZaGJAAJ?cluster=devnet) |
+| Deployment transaction | [`2cYi9P2V…mawXc`](https://explorer.solana.com/tx/2cYi9P2VtyS3EPGa2tuW2ZhtgneEbTEkFfmEEp2raDcBEGJrQGmmdtN3oVbfUM9zj5eKbuCqr9QZL4UC1wNmawXc?cluster=devnet) |
+| Create market | [`GnmaHq2n…`](https://explorer.solana.com/tx/GnmaHq2ncYoX7eSV3rwg29wnT1Hzj83pGMbX7grUqVuNPgHBTnnLc86NTDz2XAzb5Hg8sCBxyEd2x9G7svMktKh?cluster=devnet) |
+| Buy 100 YES · 77.70 test MXNP | [`4DKykmZY…`](https://explorer.solana.com/tx/4DKykmZYwpNvzmBtqbAsZCH7XLNPgpQzHTKUzJoJT77if2AhhFBEtSWQFxPqgUbjMduarazXsbWcqAsebYrfmznt?cluster=devnet) |
+| Buy 100 NO · 28.35 test MXNP | [`4DGjamzk…`](https://explorer.solana.com/tx/4DGjamzkB5K7fmBGCjM7PkRrirDw53b5jaTxiPu8JTeu9bPV9wnGbRqdpefAFc5As9XKEHch8GWXxk82Kpf46LNc?cluster=devnet) |
+| Finalize with the simulated YES result | [`i2SwYT1J…`](https://explorer.solana.com/tx/i2SwYT1J8victZtN6Yv61MZQYTmP4B2ri9XeEqkzkjqLjHdGqXrS4nJgn2F8GRJST5cb1fcd1pY3vtL7naczT76?cluster=devnet) |
+| Claim A · 100.00 test MXNP | [`3m8wV9qL…`](https://explorer.solana.com/tx/3m8wV9qL9Wo92M5vXNiJC4yp5kaTMaVH3ajD9GRQFL93YvaR55y88Brep1qvJjCswkZggdvMVyrdQxNmUBXsJVMD?cluster=devnet) |
+| Claim B · 0.00 test MXNP | [`4GEHmayk…`](https://explorer.solana.com/tx/4GEHmayk3PjhnGovtbWNbQB46kCfuMeSfiedAFZkUvXxACvRAz1ufkYEsBAWpehTa3B8WpoqSA85ECMsWZQmjVq3?cluster=devnet) |
+
+The team also provisioned [211 market accounts in cycle 3000](frontend/api/_lib/worm-devnet-catalog.data.js).
+The [Rangers vs. Red Wings account history](https://explorer.solana.com/address/GrECgL6Ey9WfSUrkjK2QB468Paq7wMymw6S1sW9RCurj?cluster=devnet)
+shows a `create_market` example. The [full rehearsal record](solana/rehearsal/runs/devnet-sol50-cycle1051-2026-12-05.json)
+and [operator guide](solana/README.md) include the detailed evidence and replay commands.
+
+## What we built during the hackathon
+
+- [Solana Anchor program](solana/programs/pronos_tournament) for signed quotes, positions, settlement,
+  and claims. The pilot vault tests payout solvency and exposure caps, with a 5% pilot fee in the quote.
+- [Spanish market discovery](frontend/api/worm-preview.js) groups individual contracts under each
+  event and uses Worm as a source for the catalog and reference prices.
+- [Local walkthrough](frontend/app/demo) and [Devnet operator CLI](solana/client/bin) for the pilot.
+  The existing Pronos interface and email login predate the hackathon.
+
+## Tests
+
+```sh
+(cd solana && cargo test -p pronos_tournament)
+(cd solana/client && npm ci && npm test)
+(cd frontend && npm install && node --test api/_lib/worm-devnet-catalog.test.js)
 ```
 
-## Limits, stated plainly
+For the browser walkthrough, keep `npm run demo` running, install Chromium with
+`(cd frontend/app && npx playwright install --only-shell chromium)`, then run
+`node frontend/app/tests/solana-judge.browser.mjs`. Pass the printed origin if you changed the port.
 
-- Devnet and test MXNP only. No real money moves and no orders reach Worm.
-- The on-ramp and off-ramp simulate money movement. Dynerox Stage is used for optional FX quotes.
-- The Pronos vault is the counterparty, so the program caps exposure per wallet and per side,
-  and rejects any buy the vault could not pay in the worst case.
-- Catalog settlement remains experimental. It needs verified final Polymarket payouts, reliable
-  event-start cutoffs and a claim path for markets that resolve 50/50.
+## Pilot limits
+
+- The browser walkthrough simulates identity, funding, trading and withdrawal with sample data.
+- Devnet execution used test funds. The full buy-to-claim rehearsal covers one market. The 211
+  catalog accounts show provisioning.
+- The user-to-user order book and USDC settlement are planned for the Solana launch.

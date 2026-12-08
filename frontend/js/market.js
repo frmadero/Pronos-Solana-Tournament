@@ -281,7 +281,7 @@
       'Este mercado se resuelve cuando se confirme oficialmente el resultado antes del cierre (' + market.deadline + ').',
       'La fuente principal de resolución será un proveedor de datos verificado. En caso de disputa, se tomará la segunda fuente oficial.',
       'Si el evento es cancelado o pospuesto más allá de la fecha límite, el mercado se resuelve como <strong>' + opt1 + '</strong>.',
-      'Las apuestas se pueden realizar en MXNB hasta 1 hora antes del cierre del mercado.',
+      'Puedes comprar participaciones en MXNB hasta una hora antes del cierre del mercado.',
       'La liquidación se realiza automáticamente vía smart contract en Base una vez confirmada la resolución.',
       'Comisión del 2% sobre ganancias netas. Sin comisión si pierdes.',
     ];
@@ -481,7 +481,7 @@
               ${buildBetPanelOutcomes()}
             </div>
             <button class="bet-panel-cta" onclick="handleConnectWallet()">
-              Conectar wallet para apostar
+              Conectar cartera para comprar participaciones
             </button>
             <div class="bet-panel-note">⚡ En Base · MXNB · 2% comisión</div>
           </div>
@@ -529,7 +529,7 @@
   // ── Global handlers ───────────────────────────────────────────────────────
 
   window.handleOutcomeBet = function (outcome, pct) {
-    alert('Conecta tu wallet para apostar en: ' + outcome + ' (' + pct + '¢)');
+    alert('Conecta tu cartera para comprar participaciones en ' + outcome + ' (' + pct + '¢)');
   };
 
   window.handleConnectWallet = function () {
